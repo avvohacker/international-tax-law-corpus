@@ -20,8 +20,8 @@ status:
 fetch:
 	$(PY) scripts/fetch-sources.py
 
-# Regenerate the static atlas. The HTML is a view; `site/assets/` is tracked.
-# `python tools/build_site.py --check` compares a fresh build with `site/`.
+# Regenerate the static atlas and its search index. The HTML and index are a
+# view; `site/assets/` is tracked. `--check` compares a fresh build with `site/`.
 site:
 	$(PY) tools/build_site.py
 

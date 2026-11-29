@@ -20,8 +20,8 @@ no second repository to keep in step.
 
 The published page is generated from what this repository commits, by
 `tools/build_site.py`, and rebuilt by `.github/workflows/pages.yml` on every push
-that changes an artefact. The generated HTML is not tracked; the design under
-`site/assets/` is. It gives you:
+that changes an artefact. The generated HTML and search index are not tracked;
+the design under `site/assets/` is. It gives you:
 
 * the **2017 and 2021 editions** in full, article by article, with the
   alternatives kept as branches, the notes kept beside their paragraphs, and a
@@ -32,6 +32,10 @@ that changes an artefact. The generated HTML is not tracked; the design under
   39 Convention Articles and what each one does, and **one page per published
   position** with its reservations, notifications, choices, covered agreements
   and the lists its reservations announce;
+* a **full-text search** over every Article — 67 Model articles and the 39
+  Articles of the MLI Convention — and every published position: the inverted
+  index is generated into `site/search-index.json` and queried in the browser,
+  so the atlas can be searched without a server and no query leaves the page;
 * the **declared gaps**, named with the reader's own reason, next to the
   material they qualify.
 
@@ -76,6 +80,12 @@ same files.
 
 `SPEC.md` states the invariants one by one; `fixtures/invariants.yaml` is the
 machine-readable half, and the meta-tests keep the two tied together.
+
+The input PDFs are **not committed**: they are published documents with their
+own terms, fetched, hashed and read locally; the repository commits the hash,
+not the file. A country's position is quoted in the language its publisher used;
+only this project's own text — code, comments, tests, reports, documents — is
+English (invariant F13).
 
 ## The server, in `mcp/`
 
@@ -169,8 +179,8 @@ atlas does not hold” and in `corpora/mli/positions/batch-report.json`.
 | `vendor/akn/` | the AKN 3.0 schema, vendored and hash-pinned |
 | `sealed/` | the one source that cannot be fetched automatically, encrypted |
 | `mcp/` | the server: six tools, its fixtures, its tests, its own README |
-| `tools/build_site.py` | the atlas generator |
-| `site/assets/` | the tracked design of the atlas |
+| `tools/build_site.py` | the atlas and search-index generator |
+| `site/assets/` | the tracked design of the atlas, including the search client |
 | `data/natural-earth/` | public-domain boundaries for the MLI map |
 | `docs/guide-maps-and-tables.md` | the project in plain language, for a reader with no software background |
 

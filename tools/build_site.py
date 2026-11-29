@@ -128,6 +128,85 @@ def sort_article(number: str) -> tuple:
     return (int(match.group(1)), match.group(2).upper())
 
 
+# The search index. A token is folded to ASCII lower-case; the same fold runs in
+# the browser, so a query is answered by the same keys the index was built from.
+STOPWORDS = frozenset(
+    "a an and are as at be been but by can could did do does for from had has "
+    "have he her his how i if in into is it its may might more most must no not "
+    "of on or our shall should so than that the their them then there these they "
+    "this those to was we were what when where which who will with would you your"
+    .split()
+)
+TITLE_WEIGHT = 30
+BODY_CAP = 12
+PHRASE_BONUS = 30
+
+
+def fold(value: str) -> str:
+    """Fold a printed word to the key shared by the index and the browser."""
+    value = unicodedata.normalize("NFKD", value)
+    value = "".join(char for char in value if not unicodedata.combining(char))
+    value = value.lower()
+    return re.sub(r"[^a-z0-9]+", " ", value).strip()
+
+
+def tokens(value: str) -> list[str]:
+    """The indexable words of a text, in order, without the common ones."""
+    return [word for word in fold(value).split() if word and word not in STOPWORDS]
+
+
+def plain_text(markdown: str) -> str:
+    """The searchable text of a generated markdown view, without its markings."""
+    lines = []
+    for line in markdown.splitlines():
+        line = line.strip()
+        if not line or line.startswith("# "):
+            continue
+        if line.startswith("*") and line.endswith("*") and "·" in line:
+            continue
+        line = re.sub(r"^##\s*", "", line)
+        line = re.sub(r"^>\s*", "", line)
+        line = re.sub(r"^-\s*", "", line)
+        line = line.replace("**", "").replace("*", "")
+        lines.append(line)
+    return " ".join(lines)
+
+
+def position_text(position: dict) -> str:
+    """Everything a position prints that a reader may want to find again."""
+    parts = [position.get("country", ""), position.get("title_read", "")]
+    for article in sorted(position.get("article_sections", {}), key=sort_article):
+        for item in position["article_sections"][article]:
+            parts.extend(
+                [
+                    item.get("mli_article_title", ""),
+                    item.get("option_title", ""),
+                    item.get("kind", ""),
+                    item.get("excerpt", ""),
+                ]
+            )
+            for scope in item.get("scope_lists", []):
+                if scope.get("read", False):
+                    for row in scope.get("rows", []):
+                        parts.extend(
+                            [
+                                str(row.get("other_jurisdiction", "")),
+                                str(row.get("text", "")),
+                            ]
+                        )
+                else:
+                    parts.append(scope.get("reason", ""))
+    for row in position.get("covered_agreements", []):
+        parts.extend(
+            [
+                row.get("other_jurisdiction", ""),
+                row.get("title", ""),
+                row.get("instrument", ""),
+            ]
+        )
+    return " ".join(part for part in parts if part)
+
+
 def nav(root: str, active: str) -> str:
     items = [
         ("index.html", "Overview", "overview"),
@@ -135,6 +214,7 @@ def nav(root: str, active: str) -> str:
         ("model/2021.html", "Model 2021", "2021"),
         ("model/diff.html", "2017 → 2021", "diff"),
         ("mli/index.html", "MLI atlas", "mli"),
+        ("search.html", "Search", "search"),
     ]
     parts = []
     for href, label, key in items:
@@ -588,6 +668,215 @@ def build_diff(editions: dict[str, Edition]) -> str:
 
 
 # --------------------------------------------------------------------------
+# The static full-text index
+
+
+def build_search_index(
+    editions: dict[str, Edition], positions: dict[str, dict], mapping: dict
+) -> dict:
+    """One inverted index over every Article and every published position.
+
+    The document table carries the text a result quotes; the term table carries
+    the documents that hold each folded token, with a small weight so that a
+    word in a title outranks the same word in a long table. Nothing here is
+    computed at query time except the query itself.
+    """
+    documents: list[dict] = []
+    for edition in editions.values():
+        for node in edition.articles:
+            number = re.sub(
+                r"^Article\s*", "", node["number"], flags=re.I
+            )
+            number = re.sub(r"[^A-Za-z0-9]", "", number)
+            documents.append(
+                {
+                    "id": f"model-{edition.edition}-art-{number}",
+                    "type": "article",
+                    "title": f"{node['number']} — {node['title']}",
+                    "subtitle": (
+                        f"Model article · UN Model {edition.edition} · "
+                        f"page {node.get('page', '')}"
+                    ),
+                    "url": (
+                        f"model/{edition.edition}.html#{article_anchor(node)}"
+                    ),
+                    "text": plain_text(edition._view(node)),
+                }
+            )
+    mode_labels = {
+        "none": "No provision replaced",
+        "overlay": "Overlay",
+        "replace": "Replace",
+    }
+    for row in sorted(mapping["rows"], key=lambda item: sort_article(item["article"])):
+        targets = [
+            "Article " + " and ".join(target)
+            for target in row.get("targets", [])
+        ]
+        article = str(row["article"])
+        documents.append(
+            {
+                "id": f"mli-convention-art-{article}",
+                "type": "mli-article",
+                "title": f"MLI Article {article} — {row['title']}",
+                "subtitle": (
+                    f"MLI Convention article · page {row.get('page', '')}"
+                ),
+                "url": f"mli/index.html#mli-art-{article}",
+                "text": " ".join(
+                    [
+                        row.get("title", ""),
+                        row.get("note", ""),
+                        mode_labels.get(row.get("mode", ""), row.get("mode", "")),
+                        *targets,
+                    ]
+                ),
+            }
+        )
+    for slug in sorted(positions):
+        position = positions[slug]
+        documents.append(
+            {
+                "id": f"mli-position-{slug}",
+                "type": "position",
+                "title": position["country"],
+                "subtitle": (
+                    f"MLI position · {position['n_covered']} covered agreements"
+                ),
+                "url": f"mli/positions/{slug}.html",
+                "text": position_text(position),
+            }
+        )
+
+    postings: dict[str, dict[int, int]] = {}
+
+    def add(token: str, document: int, weight: int) -> None:
+        weights = postings.setdefault(token, {})
+        weights[document] = min(60, weights.get(document, 0) + weight)
+
+    for document_index, document in enumerate(documents):
+        for token in set(tokens(document["title"])):
+            add(token, document_index, TITLE_WEIGHT)
+        counts = Counter(tokens(document["text"]))
+        for token, occurrences in counts.items():
+            add(token, document_index, min(occurrences, BODY_CAP))
+
+    terms = {
+        token: [[index, weight] for index, weight in sorted(postings[token].items())]
+        for token in sorted(postings)
+    }
+    return {
+        "format": "itl-search-v1",
+        "counts": {
+            "documents": len(documents),
+            "articles": sum(len(edition.articles) for edition in editions.values()),
+            "mli_articles": len(mapping["rows"]),
+            "positions": len(positions),
+        },
+        "documents": documents,
+        "terms": terms,
+    }
+
+
+def search_documents(
+    index: dict, query: str, kind: str | None = None, limit: int = 50
+) -> list[dict]:
+    """The reference search the browser mirrors.
+
+    Every folded query token must occur in a document (the intersection), the
+    weights are summed, and a document that carries the whole phrase without an
+    intervening token earns a bonus. The result is deterministic: score, then
+    title, then id.
+    """
+    wanted = list(dict.fromkeys(tokens(query)))
+    if not wanted:
+        return []
+    postings = index["terms"]
+    scores: dict[int, int] = {}
+    for token in wanted:
+        entries = postings.get(token)
+        if not entries:
+            return []
+        for document_index, weight in entries:
+            scores[document_index] = scores.get(document_index, 0) + weight
+    phrase = " ".join(wanted)
+    results = []
+    for document_index, score in scores.items():
+        document = index["documents"][document_index]
+        if kind and kind != "all" and document["type"] != kind:
+            continue
+        if len(wanted) > 1 and phrase in fold(document["text"]):
+            score += PHRASE_BONUS
+        results.append((score, document))
+    results.sort(key=lambda item: (-item[0], item[1]["title"], item[1]["id"]))
+    return [dict(document, score=score) for score, document in results[:limit]]
+
+
+def build_search_page(index: dict) -> str:
+    counts = index["counts"]
+    body = f"""
+<section class="section" id="top">
+  <div class="wrap">
+    <form class="search-form" id="search-form" role="search" action="search.html" method="get">
+      <label class="sr-only" for="search-q">Search articles and positions</label>
+      <input id="search-q" name="q" type="search" autocomplete="off" autofocus
+             placeholder="permanent establishment, 12B, Türkiye…">
+      <label class="sr-only" for="search-type">Document type</label>
+      <select id="search-type" name="type">
+        <option value="all">All documents</option>
+        <option value="article">Model articles</option>
+        <option value="mli-article">MLI Articles</option>
+        <option value="position">MLI positions</option>
+      </select>
+      <button type="submit">Search</button>
+    </form>
+    <p class="search-hint">{counts['documents']} documents — {counts['articles']} Model
+    articles, {counts['mli_articles']} MLI Articles and {counts['positions']} MLI
+    positions. The index is built from the committed artefacts and runs in your
+    browser; no query is sent anywhere.
+    <a href="search-index.json">Download the index</a>.</p>
+    <p class="note" id="search-status" role="status">Loading the index…</p>
+    <ol class="search-results" id="search-results"></ol>
+    <noscript><p class="note">The search runs in this browser and needs
+    JavaScript. The full index is <a href="search-index.json">search-index.json</a>.</p></noscript>
+    <div class="search-suggestions">
+      <p class="eyebrow">Try</p>
+      <a href="search.html?q=permanent+establishment&amp;type=article">permanent establishment</a>
+      <a href="search.html?q=12B&amp;type=article">12B</a>
+      <a href="search.html?q=Türkiye&amp;type=position">Türkiye</a>
+      <a href="search.html?q=reservation">reservation</a>
+      <a href="search.html?q=digital+services&amp;type=article">digital services</a>
+      <a href="search.html?q=Gabon&amp;type=position">Gabon</a>
+    </div>
+  </div>
+</section>
+<script src="assets/search.js"></script>
+"""
+    return page(
+        title="Search the corpus",
+        description=(
+            "Full-text search over every UN Model Article, every MLI Convention "
+            "Article and every published MLI position, answered in the browser "
+            "from a static index."
+        ),
+        root="",
+        body=body,
+        active="search",
+        kicker="Static full-text index",
+        standfirst=(
+            "Every Article of the 2017 and 2021 Models, every Article of the MLI "
+            "Convention and every published MLI position, searchable without a "
+            "server: the index is generated with the atlas and the query never "
+            "leaves this page."
+        ),
+        byline=(
+            f"{counts['documents']} documents · {counts['articles']} Model articles · "
+            f"{counts['mli_articles']} MLI Articles · {counts['positions']} positions"
+        ),
+    )
+
+
+# --------------------------------------------------------------------------
 # The MLI
 
 
@@ -909,7 +1198,8 @@ def mapping_table(mapping: dict) -> str:
         ) or "—"
         note = row.get("note", "")
         rows.append(
-            f'<tr><td class="num">{esc(row["article"])}</td>'
+            f'<tr id="mli-art-{esc(row["article"])}">'
+            f'<td class="num">{esc(row["article"])}</td>'
             f'<td class="title-cell"><strong>{esc(row["title"])}</strong>'
             f'<span class="mapping-note">{esc(note)}</span></td>'
             f'<td><span class="badge mode-{esc(row["mode"])}">'
@@ -1416,6 +1706,14 @@ def build_home(
         <span>One Article added, {diff['counts']['modified']} modified, {diff['counts']['unchanged']} unchanged — computed from the corpus, not the PDFs.</span>
       </a>
     </div>
+    <form class="search-form home-search" action="search.html" method="get" role="search">
+      <label class="sr-only" for="home-search-q">Search articles and positions</label>
+      <input id="home-search-q" name="q" type="search" autocomplete="off"
+             placeholder="Search the corpus: permanent establishment, 12B, Türkiye…">
+      <button type="submit">Search</button>
+    </form>
+    <p class="search-hint">Full-text search runs in your browser against a static
+    index — no server, and no query leaves the page.</p>
   </div>
 </section>
 
@@ -1541,6 +1839,7 @@ def build(out: Path) -> list[Path]:
     batch = read_json(ROOT / "corpora/mli/positions/batch-report.json")
     diff = read_json(ROOT / "derived/reports/diff-un-model-2017-2021.json")
 
+    search_index = build_search_index(editions, positions, mapping)
     pages: dict[Path, str] = {
         Path("index.html"): build_home(
             editions, positions, signatories, mapping, batch, diff
@@ -1551,6 +1850,11 @@ def build(out: Path) -> list[Path]:
         Path("mli/index.html"): build_mli(
             positions, signatories, mapping, batch
         ),
+        Path("search.html"): build_search_page(search_index),
+        Path("search-index.json"): json.dumps(
+            search_index, ensure_ascii=False, separators=(",", ":")
+        )
+        + "\n",
     }
     for slug in sorted(positions):
         pages[Path("mli/positions") / f"{slug}.html"] = build_position(
@@ -1566,21 +1870,25 @@ def build(out: Path) -> list[Path]:
     return written
 
 
+def generated(out: Path) -> dict[Path, str]:
+    """The files this builder owns: pages and the search index, not the assets."""
+    return {
+        path.relative_to(out): path.read_text(encoding="utf-8")
+        for path in out.rglob("*")
+        if path.is_file()
+        and (path.suffix == ".html" or path.name == "search-index.json")
+    }
+
+
 def check(out: Path) -> int:
     with tempfile.TemporaryDirectory() as temporary:
         fresh = Path(temporary)
         build(fresh)
-        expected = {
-            path.relative_to(fresh): path.read_text(encoding="utf-8")
-            for path in fresh.rglob("*.html")
-        }
+        expected = generated(fresh)
     if not out.is_dir():
         print(f"{out} does not exist; run without --check first", file=sys.stderr)
         return 1
-    actual = {
-        path.relative_to(out): path.read_text(encoding="utf-8")
-        for path in out.rglob("*.html")
-    }
+    actual = generated(out)
     problems = []
     for relative in sorted(set(expected) | set(actual)):
         if relative not in actual:
@@ -1592,7 +1900,7 @@ def check(out: Path) -> int:
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
-    print(f"{len(expected)} pages are byte-identical to a fresh build")
+    print(f"{len(expected)} generated files are byte-identical to a fresh build")
     return 0
 
 
@@ -1614,7 +1922,7 @@ def main() -> int:
     if args.check:
         return check(out)
     written = build(out)
-    print(f"wrote {len(written)} pages to {out}")
+    print(f"wrote {len(written)} files to {out}")
     return 0
 
 

@@ -59,16 +59,19 @@ answering around it.
 ## The atlas
 
 `tools/build_site.py` writes `site/index.html`, the two Model pages, the edition
-diff, the MLI atlas and one page per position. It is a view, not a second
-corpus:
+diff, the MLI atlas, one page per position, `site/search.html` and
+`site/search-index.json`. It is a view, not a second corpus:
 
 * it reads only committed artefacts and the vendored Natural Earth boundaries;
   no PDF, no network, no new dependency;
 * it is deterministic. Two fresh builds are byte-identical; `--check` compares
   `site/` with a fresh build, and `tests/test_site.py` holds both promises;
-* generated HTML is **not** tracked (`.gitignore`), and `site/assets/` **is**:
-  the design is a source, the pages are output. Never hand-edit a generated
-  page, and never commit one;
+* generated HTML and the search index are **not** tracked (`.gitignore`), and
+  `site/assets/` **is**: the design is a source, the pages are output. Never
+  hand-edit a generated page or index, and never commit one;
+* the search fold and ranking live in `build_site.py` and are mirrored in
+  `site/assets/search.js`; `tests/test_site.py` checks the index, its anchors
+  and a set of known queries. Change both sides together;
 * a count printed on a page must be counted from the files. A gap the artefacts
   declare belongs on the page with its reason, not smoothed over;
 * the Pages workflow rebuilds the atlas before uploading it, so a push that
