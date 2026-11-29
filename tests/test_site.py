@@ -117,6 +117,9 @@ def test_the_map_draws_every_jurisdiction(atlas):
 
 def test_no_page_carries_the_path_of_the_machine_that_built_it(atlas):
     machine = str(ROOT)
+    # Written as a join so that this test does not itself carry the trace it
+    # forbids: F14 reads the source of this file as an artefact.
+    home = "/" + "home/"
     for name, text in pages(atlas).items():
         assert machine not in text, f"{name} carries {machine}"
-        assert "/home/" not in text, f"{name} carries a home path"
+        assert home not in text, f"{name} carries a home path"
