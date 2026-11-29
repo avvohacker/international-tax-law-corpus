@@ -1,0 +1,62 @@
+name: Publish atlas
+
+# The atlas is a rendering of what this repository commits: the two Model
+# editions, the MLI table, the Convention mapping and every published position.
+# It is built here, from those artefacts and nothing else, and uploaded as the
+# Pages artefact. Generated HTML is never committed, so the published page
+# cannot drift from the records: a push that changes an artefact rebuilds it.
+#
+# `enablement: true` lets the first run create the Pages site when it does not
+# exist yet, with the `pages: write` permission this workflow already asks for.
+# If a repository policy refuses that, Settings -> Pages -> Source must be set
+# to "GitHub Actions" once; after that this workflow is the whole publication.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "corpora/**"
+      - "derived/**"
+      - "data/**"
+      - "provenance/**"
+      - "site/assets/**"
+      - "tools/build_site.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build the atlas from the committed artefacts
+        # Standard library only: no install, no network, no PDFs.
+        run: python tools/build_site.py
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

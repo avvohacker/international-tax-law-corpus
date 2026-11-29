@@ -4,8 +4,8 @@
 [![python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![license: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)](../LICENSE)
 
-Third layer of the corpus-library-MCP trilogy: the query mind over corpus plus
-library.
+The query layer over the corpus and the bilateral library, committed in the
+corpus repository under `mcp/`.
 
 ## Where this lives now
 
@@ -36,9 +36,9 @@ Two consequences for a reader, and both are stated rather than discovered:
   own ([LICENSE](../LICENSE), [TDM.md](../TDM.md)), and there is no second copy
   of them in here.
 
-## Where this fits: corpus, library, mcp
+## Where this fits: the corpus, the pinned library, this folder
 
-Three layers, one contract of fidelity:
+Three things, one contract of fidelity:
 
 * **corpus** ([international-tax-law-corpus](https://github.com/avvohacker/international-tax-law-corpus)) — the citable base: UN Model 2017 and 2021 plus the OECD MLI framework (mapping, signatories and parties, country positions). Closed scope, byte-reproducible, every unit traceable to its page. **State**: both editions and every view built, anti-drift control in CI; it also holds this server, under `mcp/`.
 * **library** ([international-tax-law-library](https://github.com/avvohacker/international-tax-law-library)) — the bilateral treaties people work on, contributed as they go, under the same fidelity contract (source hash, page-anchored units, declared gaps, no invention). Invitation: as you work a treaty, put it here. **State**: contract walking — two treaties in (`uk-us-2001` US–UK 2001, `no-uk-2013` UK–Norway 2013).

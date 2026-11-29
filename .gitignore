@@ -10,6 +10,12 @@ __pycache__/
 # Generated search index. Rebuilt by the build; never a source of truth.
 derived/fts/
 
+# Generated atlas pages. `site/assets/` is tracked; the Pages workflow rebuilds
+# the HTML from the committed artefacts and never commits it.
+site/index.html
+site/model/
+site/mli/
+
 # Generated reports are committed on purpose (they are the evidence of a build),
 # but are always regenerated rather than edited.
 
