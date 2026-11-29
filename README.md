@@ -35,8 +35,11 @@ that changes an artefact. The generated HTML is not tracked; the design under
 * the **declared gaps**, named with the reader's own reason, next to the
   material they qualify.
 
-The first Pages run creates the site when the repository has none; if a policy
-refuses that, set **Settings → Pages → Source: GitHub Actions** once.
+The first Pages run cannot create the site with the repository's automatic
+token — the API answers `Resource not accessible by integration`. Enable it once
+under **Settings → Pages → Source: GitHub Actions**, then re-run **Publish
+atlas**. After that the workflow republishes on every push that changes an
+artefact; the `enablement` step becomes a no-op once the site exists.
 
 ## What the corpus holds
 
