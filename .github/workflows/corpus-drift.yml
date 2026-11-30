@@ -15,10 +15,11 @@ name: corpus-drift
 #
 # A rebuild cannot see the other half of the same failure: a corpus rebuilt from
 # a repair that reclassified a layout is wrong in the same way the build is, so
-# it agrees with itself. The block-reader gate (`pytest -k p05`) re-reads every
-# promoted layout from its own pages and checks the rows, the pinned
-# counterparty and title of each reviewed row, the exception list and the habit
-# vote that decides whether a table prints its number inside its heading, and it
+# it agrees with itself. The block-reader gate (`pytest -k p05`, in the `reader`
+# job below) re-reads every promoted layout from its own pages and checks the
+# rows, the pinned counterparty and title of each reviewed row, the exception
+# list and the habit vote that decides whether a table prints its number inside
+# its heading, and it
 # fails whether or not an artefact moved. The invariants that need no sources -
 # the working language and the environment traces of every tracked file, and the
 # meta-tests that hold the invariant catalogue and SPEC.md together - run in
@@ -206,9 +207,52 @@ jobs:
             --base "${GITHUB_BASE_REF:-main}" \
             --head "$branch"
 
+      - name: The run is red while the corpus is out of step
+        # The control above records the difference and opens the repair request,
+        # but it must not leave a green tick behind: a base whose artefacts no
+        # longer match the reader is not one to build on. The request is opened
+        # before this step, so the run reports the failure and its repair
+        # together rather than one instead of the other.
+        if: always() && steps.drift.outputs.status != '0'
+        run: |
+          echo "::error::python -m harness drift reports the corpus out of step with the reader (drift=${{ steps.drift.outputs.drift }}, schema=${{ steps.drift.outputs.schema }}); the rebuild and its request are above"
+          exit 1
+
+  reader:
+    # The block-reader gate and the reservation-scope gate re-read every promoted
+    # layout from its own pages. They read the sources and nothing the drift
+    # control writes, so they run beside it instead of behind it: the drift step
+    # is about two minutes and this gate about six, and a run is as long as its
+    # longest job. The tests are the ones that used to be a step of `control`;
+    # only the job they run in moved, and the interpreter is the same 3.13.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install the harness
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Restore what an earlier run fetched
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/international-tax-law-corpus/sources
+          key: sources-${{ hashFiles('provenance/sources.yaml', 'provenance/mli-positions.sha256') }}
+
+      - name: Fetch the sources
+        env:
+          UN_MODEL_2021_KEY: ${{ secrets.UN_MODEL_2021_KEY }}
+          ITL_SOURCE_CACHE: ~/.cache/international-tax-law-corpus/sources
+        run: python scripts/fetch-sources.py
+
       - name: Does the block reader still read every promoted layout?
-        # The drift control above rebuilds the corpus and compares it with what
-        # is committed, which catches a reader repair nobody rebuilt for. It
+        # The drift control rebuilds the corpus and compares it with what is
+        # committed, which catches a reader repair nobody rebuilt for. It
         # cannot catch a repair that reclassified a layout, because the rebuilt
         # corpus is then wrong in the same way the build is. This gate re-reads
         # every promoted layout from its own pages - the rows the reader opens,
@@ -222,18 +266,7 @@ jobs:
         # that prints it - the statement's own announcement count, each row's
         # number and each row's words - which a rebuilt corpus cannot check
         # about itself.
-        run: python -m pytest -q -k "p05 or p06"
-
-      - name: The run is red while the corpus is out of step
-        # The control above records the difference and opens the repair request,
-        # but it must not leave a green tick behind: a base whose artefacts no
-        # longer match the reader is not one to build on. The request is opened
-        # before this step, so the run reports the failure and its repair
-        # together rather than one instead of the other.
-        if: always() && steps.drift.outputs.status != '0'
-        run: |
-          echo "::error::python -m harness drift reports the corpus out of step with the reader (drift=${{ steps.drift.outputs.drift }}, schema=${{ steps.drift.outputs.schema }}); the rebuild and its request are above"
-          exit 1
+        run: python -m pytest -q -k "p05 or p06" --durations=10
 
   compatibility:
     # The two ends `requires-python = ">=3.11"` claims, beside the pinned 3.13
@@ -241,9 +274,19 @@ jobs:
     # and published with; the floor is what a reader with an older checkout may
     # run, and the newest release is what a reader who just upgraded gets. A
     # floor nobody executes is an opinion (SPEC.md: a claim without a
-    # reproducing command), so both ends run the drift control and the whole
-    # suite, and a syntax, a stdlib call or a dependency that only the pinned
-    # interpreter has fails here rather than in a user's checkout.
+    # reproducing command), so each end runs every test in the suite exactly
+    # once, on its own interpreter: a syntax, a stdlib call or a dependency that
+    # only the pinned interpreter has fails here rather than in a user's
+    # checkout.
+    #
+    # The suite is sharded by test name, not sampled: `p05`/`p06` re-read the
+    # layouts from their pages, everything else is the rest, and the two
+    # expressions are complements - so a new test lands in exactly one shard on
+    # both interpreters, and neither shard can be skipped by a green run in the
+    # other. The corpus comparison lives in the suite itself
+    # (`test_f07_every_published_artefact_matches_a_fresh_reading`), so the
+    # drift control is one rebuild per interpreter and the old separate
+    # `harness drift` step that repeated it is gone.
     #
     # This job fetches through the same cache as the control above, so the
     # floor and the newest release do not download 135.7 MB the control job has
@@ -257,6 +300,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.14"]
+        shard: [reader, rest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -281,16 +325,20 @@ jobs:
           ITL_SOURCE_CACHE: ~/.cache/international-tax-law-corpus/sources
         run: python scripts/fetch-sources.py
 
-      - name: Is the corpus in step with the reader, on this interpreter?
-        run: python -m harness drift
+      - name: Do the page-reading gates still read every promoted layout, on this interpreter?
+        # The same gate the `reader` job runs on the pinned interpreter. It is
+        # one shard here because it is the long half of the suite, and running
+        # it beside the other half is what makes an interpreter check cost its
+        # own tests rather than the sum of the suite.
+        if: matrix.shard == 'reader'
+        run: python -m pytest -q -k "p05 or p06" --durations=10
 
-      - name: Does every invariant hold, on this interpreter?
-        # Everything the control job runs, minus the machinery that opens a
-        # repair request: the block-reader gate (p05) and the reservation-scope
-        # gate (p06), which re-read the layouts from their own pages, the
-        # working language and machine traces of every artefact (F13, F14), and
-        # the meta-tests that hold the catalogues and SPEC.md together.
-        run: python -m pytest -q
+      - name: Does everything else hold, on this interpreter?
+        # The complement of the expression above: every test that is not one of
+        # the page-reading gates, including the corpus comparison that would
+        # otherwise be a second rebuild beside the suite.
+        if: matrix.shard == 'rest'
+        run: python -m pytest -q -k "not (p05 or p06)"
 
   discipline:
     # The other half of this family's anti-drift control. The jobs above hold the
