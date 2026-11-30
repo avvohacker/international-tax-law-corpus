@@ -150,11 +150,12 @@ need no sources - F13, F14, the spec meta-tests and the atlas - on every push,
 which is what keeps the filter a saving rather than a gap. The corpus control
 prints the drift report and checks that every difference names a line or a
 field in one rebuild (`--with-schema`), where it used to rebuild the corpus
-twice. The block-reader gate runs as its own job beside the drift control
-rather than after it, and each compatibility interpreter runs the suite in three
-complementary shards - the page-reading gates split by their measured cost into
-two, and everything else - so the floor and the newest release still run every
-test once, without a shard waiting for another to finish. A red check is a finding: the repository
+twice. The block-reader gate runs as two shards beside the drift control
+rather than after it, and the pinned interpreter and each compatibility
+interpreter run the same three complementary partitions - the page-reading
+gates split by their measured cost into two, and everything else - so the floor
+and the newest release still run every test once, without a shard waiting for
+another to finish. A red check is a finding: the repository
 says which fact moved and why, or says that the check could not run.
 
 ## Declared gaps

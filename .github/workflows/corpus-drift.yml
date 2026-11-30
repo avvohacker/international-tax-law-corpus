@@ -16,7 +16,7 @@ name: corpus-drift
 # A rebuild cannot see the other half of the same failure: a corpus rebuilt from
 # a repair that reclassified a layout is wrong in the same way the build is, so
 # it agrees with itself. The block-reader gate (`pytest -k p05`, in the `reader`
-# job below) re-reads every promoted layout from its own pages and checks the
+# jobs below) re-reads every promoted layout from its own pages and checks the
 # rows, the pinned counterparty and title of each reviewed row, the exception
 # list and the habit vote that decides whether a table prints its number inside
 # its heading, and it
@@ -69,6 +69,24 @@ permissions:
 concurrency:
   group: corpus-drift-${{ github.ref }}
   cancel-in-progress: true
+
+# The page-reading gate, split by measured cost (3.11, 2026-11-30): the four
+# tests named in `READER_A` carry 131 s of its 268 s of test work, and the other
+# twenty carry 137 s. `READER_B` is the complement inside `p05`/`p06`, so a test
+# added to the gate lands in exactly one shard; the compatibility legs and the
+# pinned `reader` jobs read these same two expressions, never their own copies.
+env:
+  READER_A: >-
+    the_attach_tolerances_sit_inside_the_bands_their_pages_leave
+    or a_tolerance_the_sources_never_read_is_held_by_its_published_value
+    or the_block_reader_tolerances_stay_inside_the_band_the_pages_allow
+    or bilingual_headings_are_not_interleaved_across_rows
+  READER_B: >-
+    (p05 or p06) and not
+    (the_attach_tolerances_sit_inside_the_bands_their_pages_leave
+    or a_tolerance_the_sources_never_read_is_held_by_its_published_value
+    or the_block_reader_tolerances_stay_inside_the_band_the_pages_allow
+    or bilingual_headings_are_not_interleaved_across_rows)
 
 jobs:
   control:
@@ -222,10 +240,14 @@ jobs:
     # The block-reader gate and the reservation-scope gate re-read every promoted
     # layout from its own pages. They read the sources and nothing the drift
     # control writes, so they run beside it instead of behind it: the drift step
-    # is about two minutes and this gate about six, and a run is as long as its
-    # longest job. The tests are the ones that used to be a step of `control`;
-    # only the job they run in moved, and the interpreter is the same 3.13.
+    # is about two minutes and this gate about five, and a run is as long as its
+    # longest job. The two shards are the same ones the compatibility legs run,
+    # on the pinned 3.13, so every interpreter reads the gate the same way.
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [reader-a, reader-b]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -250,7 +272,7 @@ jobs:
           ITL_SOURCE_CACHE: ~/.cache/international-tax-law-corpus/sources
         run: python scripts/fetch-sources.py
 
-      - name: Does the block reader still read every promoted layout?
+      - name: The four page-reading gates that cost the most
         # The drift control rebuilds the corpus and compares it with what is
         # committed, which catches a reader repair nobody rebuilt for. It
         # cannot catch a repair that reclassified a layout, because the rebuilt
@@ -266,7 +288,14 @@ jobs:
         # that prints it - the statement's own announcement count, each row's
         # number and each row's words - which a rebuilt corpus cannot check
         # about itself.
-        run: python -m pytest -q -k "p05 or p06" --durations=10
+        if: matrix.shard == 'reader-a'
+        run: python -m pytest -q -k "$READER_A" --durations=0
+
+      - name: The other page-reading gates
+        # The complement of `READER_A` inside the gate; `--durations=0` keeps
+        # the next rebalance measurable.
+        if: matrix.shard == 'reader-b'
+        run: python -m pytest -q -k "$READER_B" --durations=0
 
   compatibility:
     # The two ends `requires-python = ">=3.11"` claims, beside the pinned 3.13
@@ -326,21 +355,18 @@ jobs:
         run: python scripts/fetch-sources.py
 
       - name: The four page-reading gates that cost the most, on this interpreter
-        # The twenty-four `p05`/`p06` tests are split by measured cost, not by
-        # count: on the 3.11 floor these four are 131 of the gate's 268 seconds
-        # of test work, and the other twenty are 137. The split is what stops
-        # the floor's page-reading leg from being the run's critical path;
-        # `--durations=0` keeps the next rebalance measurable.
+        # The same two measured shards the `reader` jobs run on the pinned 3.13:
+        # four tests carry 131 s of the gate's 268 s of test work on 3.11, and
+        # the other twenty carry 137 s.
         if: matrix.shard == 'reader-a'
-        run: python -m pytest -q -k "the_attach_tolerances_sit_inside_the_bands_their_pages_leave or a_tolerance_the_sources_never_read_is_held_by_its_published_value or the_block_reader_tolerances_stay_inside_the_band_the_pages_allow or bilingual_headings_are_not_interleaved_across_rows" --durations=0
+        run: python -m pytest -q -k "$READER_A" --durations=0
 
       - name: The other page-reading gates, on this interpreter
-        # The complement of the expression above within `p05`/`p06`: every
-        # page-reading test that is not one of the four named there, so a test
-        # added to the gate lands here and neither shard can be skipped by a
-        # green run in the other.
+        # The complement of `READER_A` within `p05`/`p06`: a test added to the
+        # gate lands here, and neither shard can be skipped by a green run in
+        # the other.
         if: matrix.shard == 'reader-b'
-        run: python -m pytest -q -k "(p05 or p06) and not (the_attach_tolerances_sit_inside_the_bands_their_pages_leave or a_tolerance_the_sources_never_read_is_held_by_its_published_value or the_block_reader_tolerances_stay_inside_the_band_the_pages_allow or bilingual_headings_are_not_interleaved_across_rows)" --durations=0
+        run: python -m pytest -q -k "$READER_B" --durations=0
 
       - name: Does everything else hold, on this interpreter?
         # The complement of the whole gate: every test that is not `p05`/`p06`,
