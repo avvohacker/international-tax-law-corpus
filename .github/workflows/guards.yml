@@ -1,0 +1,49 @@
+name: guards
+
+# The checks that need no fetched sources, so they can run on every change.
+#
+# They were steps of `corpus-drift.yml`, behind the whole rebuild: a README, a
+# stylesheet or an atlas row waited for the 135.7 MB of sources and the corpus
+# comparison before a scan of the tracked files could start. They read what is
+# committed and nothing else, which is why moving them here costs no coverage:
+# `corpus-drift` is filtered by path, and every path it no longer watches is
+# still watched here on every push.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guards-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install the harness
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Are the documented invariants still green?
+        # F13 (the working language of every artefact), F14 (no local paths or
+        # machine names in any tracked file, the whole-tree `traces` scan
+        # included) and the meta-tests that keep `fixtures/invariants.yaml` and
+        # SPEC.md honest. None of them opens a source PDF.
+        run: python -m pytest -q -k "f13 or f14 or spec or traces"
+
+      - name: Does the atlas still match the artefacts it renders?
+        # The page and `derived/mli/coverage.json` are committed outputs, and
+        # the site's links name files by path: rebuilding them here catches a
+        # hand-edited row or a link to a renamed file without a corpus rebuild.
+        run: python -m pytest -q tests/test_site.py tests/test_coverage.py

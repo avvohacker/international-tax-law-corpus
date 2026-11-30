@@ -370,20 +370,45 @@ def _cmd_drift(args) -> int:
     printed - so the repair is the smallest one the drift allows. With `--body`
     the same differences are printed as a pull request body, which is the shape
     the automated control (`.github/workflows/corpus-drift.yml`) opens its
-    request from; `--body` writes nothing. With `--check-schema` the differences
+    request from; `--body` writes nothing.     With `--check-schema` the differences
     are not printed at all: every unit is checked to name a line or a field and
     never a byte count, so the material the request would carry is legible
-    before it is opened. An artefact the register declares but nothing builds is
-    printed and never quietly deleted, and a provenance hash that no longer
-    matches the bytes on disk is reported and never rewritten by `--write` - it
-    is a deliberate edit, not a regeneration.
+    before it is opened. `--with-schema` asks that same question in the same
+    rebuild the ordinary report is printed from, so the control and its
+    legibility check are one reading of the corpus and not two.
+    `--status-file` writes the run's counts and whether drift was found, for a
+    caller that has to tell a divergence from a schema violation without
+    reading the exit code. An artefact the register declares but nothing builds
+    is printed and never quietly deleted, and a provenance hash that no longer
+    matches the bytes on disk is reported and never rewritten by `--write` -
+    it is a deliberate edit, not a regeneration.
     """
     import shutil
 
     root = Path(args.root) if args.root else corpus.ROOT
     result = drift.compare_corpus(root)
-    if args.check_schema:
-        violations = drift.schema_violations(result)
+    violations = (
+        drift.schema_violations(result)
+        if (args.check_schema or args.with_schema)
+        else []
+    )
+    moved = bool(result["differences"] or result["published_but_unbuilt"])
+    if args.status_file:
+        Path(args.status_file).write_text(
+            json.dumps(
+                {
+                    "differences": len(result["differences"]),
+                    "published_but_unbuilt": len(result["published_but_unbuilt"]),
+                    "provenance": result["provenance"],
+                    "schema_violations": len(violations),
+                    "drift": moved,
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+    if args.check_schema and not args.with_schema:
         for line in violations:
             print(line)
         print(f"{len(violations)} unit(s) name a size instead of a line in "
@@ -403,9 +428,14 @@ def _cmd_drift(args) -> int:
         print(f"{result['compared']} artefact(s) compared, "
               f"{len(drift.divergent_artifacts(result))} divergent, "
               f"{result['provenance']} provenance difference(s)")
+    if args.with_schema:
+        for line in violations:
+            print(line)
+        print(f"{len(violations)} unit(s) name a size instead of a line in "
+              f"{result['compared']} artefact(s) compared")
     if not args.write:
         shutil.rmtree(result["workdir"], ignore_errors=True)
-        return 1 if (result["differences"] or result["published_but_unbuilt"]) else 0
+        return 1 if (moved or (args.with_schema and violations)) else 0
     for item in drift.divergent_artifacts(result):
         target = root / item["path"]
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -514,6 +544,13 @@ def main(argv: list[str] | None = None) -> int:
                         action="store_true",
                         help="drift: fail if any difference unit names a size "
                              "instead of a line or a field; writes nothing")
+    parser.add_argument("--with-schema", dest="with_schema",
+                        action="store_true",
+                        help="drift: print the report and check the schema "
+                             "units in the same rebuild, not a second one")
+    parser.add_argument("--status-file", dest="status_file",
+                        help="drift: write the run's counts and whether drift "
+                             "was found, as JSON")
     parser.add_argument("--record", action="store_true",
                         help="oasis: record the violations the run finds as "
                              "fixtures/oasis-conformance.yaml. A decision, not "
@@ -523,7 +560,8 @@ def main(argv: list[str] | None = None) -> int:
     # `--check-schema` only for the drift control, so any of them selects its
     # command.
     command = args.command or (
-        "drift" if (args.body or args.title or args.check_schema)
+        "drift" if (args.body or args.title or args.check_schema
+                    or args.with_schema or args.status_file)
         else "report" if args.write else "status")
     return {"status": _cmd_status, "probes": _cmd_probes,
             "report": _cmd_report, "ledger": _cmd_ledger,

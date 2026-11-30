@@ -143,9 +143,15 @@ The atlas build uses the Python standard library only: no network, no PDF and no
 new dependency.
 
 CI runs the corpus control and the server control on the pinned interpreter and
-on the two ends `requires-python = ">=3.11"` claims (3.11 and 3.14). A red check
-is a finding: the repository says which fact moved and why, or says that the
-check could not run.
+on the two ends `requires-python = ">=3.11"` claims (3.11 and 3.14). Both
+controls are filtered by the paths they read, so a README, a stylesheet or the
+atlas does not fetch the 135.7 MB of sources; `guards.yml` runs the checks that
+need no sources - F13, F14, the spec meta-tests and the atlas - on every push,
+which is what keeps the filter a saving rather than a gap. The corpus control
+prints the drift report and checks that every difference names a line or a
+field in one rebuild (`--with-schema`), where it used to rebuild the corpus
+twice. A red check is a finding: the repository says which fact moved and why,
+or says that the check could not run.
 
 ## Declared gaps
 

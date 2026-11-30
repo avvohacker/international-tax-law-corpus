@@ -34,10 +34,24 @@ name: mcp-drift
 # named below and then checked to be the real repositories before pytest runs,
 # and a checkout that came back empty fails loudly instead of passing quietly.
 
+# The server owns no data, but its answers are claims about bytes held here:
+# the MLI and un-model corpora it queries, the reports it serves, and the
+# provenance that pins them. A change to any of those can move an answer, so
+# they are watched; a corpus edit outside those trees is the corpus' own
+# control's business. Scheduled and dispatched runs ignore `paths`, which is
+# what keeps the weekly re-earn of the pin a check rather than a search.
 on:
   push:
     branches: [main]
+    paths: &mcp-paths
+      - "mcp/**"
+      - "corpora/mli/**"
+      - "corpora/un-model/**"
+      - "derived/reports/**"
+      - "provenance/**"
+      - ".github/workflows/mcp-drift.yml"
   pull_request:
+    paths: *mcp-paths
   schedule:
     - cron: "29 6 * * 1"
   workflow_dispatch:

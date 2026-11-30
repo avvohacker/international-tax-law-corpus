@@ -232,6 +232,44 @@ def test_the_check_schema_command_fails_on_a_size_only_unit(monkeypatch, tmp_pat
     assert cli.main(["drift", "--check-schema"]) == 0
 
 
+def test_the_combined_command_compares_once_and_says_which_half_failed(
+        monkeypatch, tmp_path):
+    """`--with-schema` is the workflow's one rebuild, not a second one.
+
+    The report and the legibility check have to come from the same comparison:
+    two invocations used to rebuild the corpus twice, which is what this mode
+    exists to stop. The status file is what lets the workflow open the repair
+    request only for drift and still go red for either half.
+    """
+    calls = []
+
+    def compare(root):
+        calls.append(root)
+        return {"workdir": tmp_path / "work", "compared": 1, "provenance": 0,
+                "live": {}, "published_but_unbuilt": [],
+                "differences": [{"path": "corpora/x.json", "kind": "differs",
+                                 "units": [{"unit": "bytes", "stored": 1,
+                                            "live": 2}]}]}
+
+    monkeypatch.setattr(cli.drift, "compare_corpus", compare)
+    status = tmp_path / "status.json"
+    assert cli.main(["drift", "--with-schema", "--status-file", str(status)]) == 1
+    assert len(calls) == 1, f"the comparison ran {len(calls)} times, not once"
+    assert json.loads(status.read_text(encoding="utf-8")) == {
+        "differences": 1, "published_but_unbuilt": 0, "provenance": 0,
+        "schema_violations": 1, "drift": True,
+    }
+
+
+def test_the_combined_command_is_green_when_both_halves_are(monkeypatch, tmp_path):
+    result = {"workdir": tmp_path / "work", "compared": 1, "provenance": 0,
+              "live": {}, "published_but_unbuilt": [], "differences": []}
+    monkeypatch.setattr(cli.drift, "compare_corpus", lambda root: result)
+    status = tmp_path / "status.json"
+    assert cli.main(["drift", "--with-schema", "--status-file", str(status)]) == 0
+    assert json.loads(status.read_text(encoding="utf-8"))["drift"] is False
+
+
 def test_a_field_path_a_line_and_a_source_file_all_pass_the_schema():
     """Each artefact kind names a real place in the file it belongs to.
 

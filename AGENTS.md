@@ -103,6 +103,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 .venv/bin/python -m pytest -q                    # invariants, probes, atlas
 .venv/bin/python -m harness drift                # every artefact against its rebuild
+.venv/bin/python -m harness drift --with-schema # the same rebuild, and the schema check
 .venv/bin/python -m harness --write              # regenerate docs/harness-status.md
 .venv/bin/python -m harness status               # one line: what the harness sees
 .venv/bin/python tools/build_site.py             # write site/
@@ -167,6 +168,33 @@ is stale.
   repository. `sources/` is fetched, never committed.
 * If a push is rejected, resolve the divergence without discarding user
   changes, then push. Do not force-push.
+
+## Keep the work moving
+
+These are the family's working conventions, kept here because this repository is
+one of several an agent moves between; they are the rules
+`international-ai-cybersecurity-law-corpus` and `requmexre` state in their own
+`AGENTS.md`.
+
+* **Batch independent work.** Every independent read, search, edit and command
+  belongs in the same response. A round trip that waits on nothing decides
+  nothing and costs the time it takes.
+* **Do not idle on a long-running process.** A rebuild, a full suite, a deploy
+  or a CI run reports later and has nothing to say now: start it (a persistent
+  process in the background with its output in a log and its PID recorded, a CI
+  run on the pushed commit), say plainly that the result is pending, and
+  continue with the work that does not depend on it. Do not poll CI or a deploy
+  unless the user asks for that result.
+* **Delegate the wait.** If the next step genuinely needs the result - a check
+  the user asked to see, a build whose output decides the next edit - hand the
+  wait to a subagent and keep working on independent steps. Collect the result
+  at the checkpoint before the step that needs it.
+* **Never skip the check.** The rule is about idle round trips, not about
+  coverage: a validator, a build or a test whose output decides the next edit
+  still runs, and a slow one runs in a subagent rather than not at all.
+* **Verify once, narrowly.** Run the smallest check that covers the change and
+  rerun only what failed. Do not repeat a passing suite, or widen validation,
+  without a concrete reason.
 
 ## Checking your work
 

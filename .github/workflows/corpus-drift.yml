@@ -19,17 +19,44 @@ name: corpus-drift
 # promoted layout from its own pages and checks the rows, the pinned
 # counterparty and title of each reviewed row, the exception list and the habit
 # vote that decides whether a table prints its number inside its heading, and it
-# fails whether or not an artefact moved. The cheap invariants run beside it:
-# the working language and the environment traces of every artefact, and the
-# meta-tests that hold the invariant catalogue and SPEC.md together. All of them
-# run in this job, and the run goes red while the corpus is out of step - after
-# the repair request has been opened, so the failure and its repair are reported
-# together.
+# fails whether or not an artefact moved. The invariants that need no sources -
+# the working language and the environment traces of every tracked file, and the
+# meta-tests that hold the invariant catalogue and SPEC.md together - run in
+# `guards.yml` on every push, so filtering this file by path never hides them.
+# The run goes red while the corpus is out of step - after the repair request
+# has been opened - so the failure and its repair are reported together.
 
+# The jobs below rebuild the corpus from the fetched sources, so they run when
+# something they read can have moved: the corpus, its derived artefacts, the
+# harness, the data and rules it reads, and the provenance of the sources. A
+# README, a stylesheet, the atlas or the server is covered by `guards.yml` or
+# `mcp-drift.yml` without the rebuild, which is why this filter removes time
+# rather than coverage. Scheduled and dispatched runs ignore `paths`.
 on:
   push:
     branches: [main]
+    paths: &corpus-paths
+      - "corpora/**"
+      - "data/**"
+      - "derived/**"
+      - "docs/**"
+      - "fixtures/**"
+      - "harness/**"
+      # The discipline copy in the server is compared with this repository's
+      # rules by the `discipline` job below, so an edit to it is an edit the
+      # job must see even though the corpus rebuild itself does not read it.
+      - "mcp/vendor/discipline/**"
+      - "mcp/provenance/vendored-discipline.yaml"
+      - "provenance/**"
+      - "rules/**"
+      - "scripts/**"
+      - "sealed/**"
+      - "tests/**"
+      - "requirements.txt"
+      - "pyproject.toml"
+      - ".github/workflows/corpus-drift.yml"
   pull_request:
+    paths: *corpus-paths
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
@@ -89,26 +116,30 @@ jobs:
           ITL_SOURCE_CACHE: ~/.cache/international-tax-law-corpus/sources
         run: python scripts/fetch-sources.py
 
-      - name: Is the corpus in step with the reader?
+      - name: Is the corpus in step with the reader, and is every difference legible?
+        # `--with-schema` prints the ordinary report and checks the schema in
+        # the same rebuild: the two questions read one live corpus, not two.
+        # The schema half is what refuses a repair request quoting a byte count
+        # (`12 bytes`, a digest length) instead of the line or field that moved.
+        # The status is recorded rather than raised, because the repair request
+        # and the final red come after this step; `--status-file` says which
+        # half failed without those steps having to read the text.
         id: drift
         run: |
           set +e
-          python -m harness drift
-          status=$?
-          echo "status=$status" >> "$GITHUB_OUTPUT"
-          exit 0
+          python -m harness drift --with-schema --status-file "$RUNNER_TEMP/drift-status.json"
+          code=$?
+          set -e
+          python3 - "$RUNNER_TEMP/drift-status.json" "$code" >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          import sys
 
-      - name: Does every difference name a line or a field, never a size?
-        # The repair pull request carries the drift control's own title and
-        # body, and those quote the differences. A difference that names a byte
-        # count (`12 bytes` for an artefact, a digest length for a provenance
-        # record) is not legible evidence - it cannot say which line or which
-        # field moved - so the request is refused here, before it opens,
-        # rather than left for a reviewer to reject. `--check-schema` reads the
-        # same live build the drift control does and names every unit that
-        # fails, so the failure output is the reason. It exits 0 when the
-        # corpus is in step, so it never blocks a clean run.
-        run: python -m harness drift --check-schema
+          status = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(f"status={sys.argv[2]}")
+          print(f"drift={'1' if status['drift'] else '0'}")
+          print(f"schema={'1' if status['schema_violations'] else '0'}")
+          PY
+          exit 0
 
       - name: Does the corpus conform to the vendored AKN 3.0 schema?
         # F7's strongest form. `python -m harness oasis` validates every
@@ -126,7 +157,7 @@ jobs:
       - name: Open the repair pull request
         # A pull request from a fork has no write token, so the request is only
         # opened where the control runs with the repository's own credentials.
-        if: steps.drift.outputs.status != '0' && github.event_name != 'pull_request'
+        if: steps.drift.outputs.drift == '1' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -175,23 +206,6 @@ jobs:
             --base "${GITHUB_BASE_REF:-main}" \
             --head "$branch"
 
-      - name: Are the documented invariants still green?
-        # The cheap half of the same question: the working language of every
-        # artefact (F13), the absence of local paths and machine names (F14) and
-        # the meta-tests that keep `fixtures/invariants.yaml` and SPEC.md
-        # honest. They read the artefacts the rebuild above has just compared,
-        # they take under a second, and they catch the class of regression no
-        # corpus rebuild can see: a row repair that carried a path or a
-        # non-English phrase into a published file.
-        #
-        # `or traces` is the whole-tree half of F14 (`test_no_machine_traces`),
-        # which scans every tracked file rather than the artefacts this job's
-        # rebuild has just written. It was missing from this selection, so the
-        # only place the whole-tree scan ran was the compatibility job - which is
-        # why a rule that was red on every runner was green here for three runs,
-        # and was found by reading a red badge instead of by this control.
-        run: python -m pytest -q -k "f13 or f14 or spec or traces"
-
       - name: Does the block reader still read every promoted layout?
         # The drift control above rebuilds the corpus and compares it with what
         # is committed, which catches a reader repair nobody rebuilt for. It
@@ -218,7 +232,7 @@ jobs:
         # together rather than one instead of the other.
         if: always() && steps.drift.outputs.status != '0'
         run: |
-          echo "::error::python -m harness drift reports the corpus out of step with the reader; the rebuild and its request are above"
+          echo "::error::python -m harness drift reports the corpus out of step with the reader (drift=${{ steps.drift.outputs.drift }}, schema=${{ steps.drift.outputs.schema }}); the rebuild and its request are above"
           exit 1
 
   compatibility:
