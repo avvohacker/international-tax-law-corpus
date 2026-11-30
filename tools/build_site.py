@@ -1428,6 +1428,8 @@ def build_mli(
     reservations, notifications and choices it files, the agreements it lists inside
     a reservation, and the table of covered agreements where the document prints one.</p>
     {position_table(positions, signatories_by_key)}
+    <p class="note"><a href="coverage.html">Coverage: which of the
+    {len(rows)} rows has a position, and which {len(batch['unread'])} do not →</a></p>
   </div>
 </section>
 
@@ -1700,6 +1702,195 @@ def build_position(
 # The home page
 
 
+def build_coverage(coverage: dict, signatories: dict) -> str:
+    """What the table and the published positions say about each other.
+
+    The join itself is not made here: `derived/mli/coverage.json` carries it,
+    computed with the server's name rule, and this page is its view. Rendering
+    it again would be a second implementation of the matching, which is the
+    one thing the artefact exists to avoid.
+    """
+    counts = coverage["counts"]
+    by_no = {int(row["no"]): row for row in signatories["rows"]}
+    methods: dict[str, int] = {}
+    body_rows = []
+    for row in coverage["rows"]:
+        standing = status_of(by_no[row["no"]])
+        documents = row["documents"]
+        if documents:
+            cells = []
+            for document in documents:
+                methods[document["match"]] = methods.get(document["match"], 0) + 1
+                companion = (
+                    f' <span class="coverage-tag">{esc(document["companion_suffix"])}'
+                    f"</span>"
+                    if document["is_companion"]
+                    else ""
+                )
+                cells.append(
+                    f'<a href="positions/{esc(document["slug"])}.html">'
+                    f'{esc(document["country"])}</a>{companion}'
+                    f'<span class="coverage-note">{document["n_covered"]} covered '
+                    f'agreements</span>'
+                )
+            position = "<br>".join(cells)
+            matched = ", ".join(
+                sorted({document["match"] for document in documents})
+            )
+        elif row["unread"]:
+            position = (
+                "No published position — the document is "
+                '<a href="#unread">declared unread</a>.'
+            )
+            matched = "—"
+        else:
+            position = "No document."
+            matched = "—"
+        body_rows.append(
+            f'<tr class="coverage-row" id="coverage-{row["no"]}">'
+            f'<td class="num">{row["no"]}</td>'
+            f'<td><strong>{esc(row["jurisdiction"])}</strong></td>'
+            f'<td>{esc(standing)}</td><td>{position}</td>'
+            f'<td class="num">{esc(matched)}</td></tr>'
+        )
+
+    unread_items = []
+    for row in coverage["rows"]:
+        for entry in row["unread"]:
+            unread_items.append(
+                f'<li><code>{esc(Path(entry["file"]).name)}</code> — '
+                f'{esc(entry["reason"])}'
+                f'<span class="coverage-note">row {row["no"]} · '
+                f'{esc(row["jurisdiction"])} · SHA-256 '
+                f'<code class="hash">{esc(entry["sha256"])}</code></span></li>'
+            )
+
+    if coverage["undecidable"] or coverage["unattached_unread"]:
+        items = []
+        for item in coverage["undecidable"]:
+            items.append(
+                f'<li><strong>{esc(item["country"])}</strong> '
+                f'({esc(item["slug"])}) — {esc(item["verdict"])}: '
+                f'{esc(item["method"])}</li>'
+            )
+        for item in coverage["unattached_unread"]:
+            items.append(
+                f'<li><code>{esc(Path(item["file"]).name)}</code> — declared '
+                f'unread, and its name resolves to no row: {esc(item["reason"])}</li>'
+            )
+        undecidable = '<ul class="plain">' + "".join(items) + "</ul>"
+    else:
+        undecidable = (
+            '<p class="note">None. Every one of the '
+            f'{counts["documents"]} documents matched a row exactly after the '
+            "footnote marker was stripped; the class is kept for the day the "
+            "data cannot decide, and <code>tests/test_coverage.py</code> holds "
+            "it.</p>"
+        )
+
+    body = f"""
+<section class="section" id="top">
+  <div class="wrap">
+    {stats([
+        (str(counts['rows']), "rows in the table", f"as of {coverage['status_as_of']}"),
+        (str(counts['jurisdictions_with_a_position']), "with a published position", "at least one document each"),
+        (str(counts['documents']), "position documents", f"{counts['companions']} of them companions"),
+        (str(counts['without_a_position']), "without one", f"{counts['unread']} declared unread"),
+    ])}
+    <div class="intro-grid">
+      <div>
+        <p class="eyebrow">Coverage</p>
+        <h2>The table against the positions</h2>
+        <p class="lede">Every row of the OECD table and whether this corpus holds a
+        position document for it. The join is the server's own rule, run once and
+        published as an artefact; this page renders it rather than matching again.</p>
+        <p class="note">{counts['rows']} rows = {counts['jurisdictions_with_a_position']}
+        with a position + {counts['without_a_position']} without. The register
+        declares {counts['documents'] + counts['unread']} documents: 
+        {counts['documents']} published + {counts['unread']} unread. The
+        {counts['documents']} published documents cover
+        {counts['jurisdictions_with_a_position']} jurisdictions because
+        {counts['companions']} are companions of a document already counted.</p>
+      </div>
+      <aside class="callout">
+        <p class="eyebrow">How a name is matched</p>
+        <p>The name the document prints, not its filename: exact after the
+        footnote marker is stripped, else a unique leading-words match. Several
+        candidates and no candidate are different facts. The filename is not
+        used — a slug drops accents and parentheses and would report five gaps
+        that are not gaps.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="rows">
+  <div class="wrap">
+    <p class="eyebrow">Every jurisdiction</p>
+    <h2>The 107 rows</h2>
+    <p class="lede">A published position means a document exists and was read; it
+    does not mean its choices are complete. Three jurisdictions carry two
+    documents: the base first, the companion after it.</p>
+    <div class="table-wrap"><table class="catalogue coverage-table">
+      <caption>The table's own spelling, footnote markers included. “Match” is
+      the rule's word for how the document's printed name reached the row.</caption>
+      <thead><tr><th>#</th><th>Jurisdiction</th><th>Standing</th>
+      <th>Position</th><th>Match</th></tr></thead>
+      <tbody>{''.join(body_rows)}</tbody></table></div>
+    <p class="note">{methods.get('exact', 0)} documents matched exactly after the
+    marker was stripped, {methods.get('leading', 0)} by unique leading words,
+    {counts['undecidable']} undecidable, {counts['unattached_unread']} unread
+    documents whose name reaches no row.</p>
+  </div>
+</section>
+
+<section class="section" id="unread">
+  <div class="wrap">
+    <p class="eyebrow">The gaps</p>
+    <h2>The {counts['unread']} documents that could not be read</h2>
+    <p class="lede">These are the only rows without a position, and the reason is
+    the reader's, not the jurisdiction's: a deposit notice with no text layer and
+    no OCR in this pipeline. Each carries the hash of the PDF it was declared
+    from, so the gap is checkable rather than asserted.</p>
+    <ul class="plain">{''.join(unread_items)}</ul>
+    <p class="note"><a href="index.html#gaps">The full gap register →</a></p>
+  </div>
+</section>
+
+<section class="section" id="undecidable">
+  <div class="wrap">
+    <p class="eyebrow">Refusals</p>
+    <h2>Names the rule could not decide</h2>
+    <p class="lede">A document whose name matches two rows, or none, is published
+    here with the rule's own reason and is never assigned by similarity.</p>
+    {undecidable}
+  </div>
+</section>
+"""
+    return page(
+        title="Coverage — the table and the positions",
+        description=(
+            "Which of the 107 MLI signatories and parties has a published "
+            "position, which seven do not and why, joined with the server's "
+            "name-matching rule."
+        ),
+        root="../",
+        body=body,
+        active="mli",
+        kicker="MLI · coverage",
+        standfirst=(
+            f"{counts['rows']} rows, {counts['jurisdictions_with_a_position']} "
+            f"positions, {counts['without_a_position']} gaps — the join the "
+            "atlas otherwise makes a reader do by hand."
+        ),
+        byline=(
+            f"status as of {coverage['status_as_of']} · "
+            f"{counts['documents']} documents · generated from "
+            "derived/mli/coverage.json"
+        ),
+    )
+
+
 def build_home(
     editions: dict[str, Edition],
     positions: dict[str, dict],
@@ -1928,6 +2119,9 @@ def build(out: Path) -> list[Path]:
         Path("model/diff.html"): build_diff(editions),
         Path("mli/index.html"): build_mli(
             editions, positions, signatories, mapping, batch
+        ),
+        Path("mli/coverage.html"): build_coverage(
+            read_json(ROOT / "derived" / "mli" / "coverage.json"), signatories
         ),
         Path("search.html"): build_search_page(search_index),
         Path("search-index.json"): json.dumps(

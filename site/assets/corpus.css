@@ -252,6 +252,23 @@
   font-size: 11px;
   white-space: nowrap;
 }
+.coverage-row td { vertical-align: top; }
+.coverage-note {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.coverage-tag {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--muted);
+}
 .catalogue .mapping-note {
   display: block;
   max-width: 62ch;

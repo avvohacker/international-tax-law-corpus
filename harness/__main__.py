@@ -16,12 +16,13 @@ loudly rather than passing quietly.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from harness import (akn, corpus, diff, drift, ledger, mli, oasis, report,
-                     views)
+from harness import (akn, corpus, coverage, diff, drift, ledger, mli, oasis,
+                     report, views)
 
 
 def _cmd_status(args) -> int:
@@ -455,6 +456,24 @@ def _cmd_oasis(args) -> int:
     return 0
 
 
+def _cmd_coverage(args) -> int:
+    """The join between the signatories table and the published positions.
+
+    Without `--write` the artefact is printed, so the command is also how a
+    reader inspects the claim; with it, the file the atlas reads is written.
+    """
+    root = Path(args.root) if args.root else corpus.ROOT
+    if args.write:
+        paths = coverage.write(root)
+        if not paths:
+            print("no table or position register under this root", file=sys.stderr)
+            return 2
+        print(f"written: {paths[0]}")
+        return 0
+    print(json.dumps(coverage.build(root), indent=2, ensure_ascii=False))
+    return 0
+
+
 def _cmd_report(args) -> int:
     root = Path(args.root) if args.root else None
     if args.write:
@@ -471,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Fidelity harness for international-tax-law-corpus.")
     parser.add_argument("command", nargs="?",
                         choices=("status", "probes", "report", "ledger",
-                                 "diff", "drift", "oasis"),
+                                 "diff", "drift", "oasis", "coverage"),
                         default=None)
     parser.add_argument("--source",
                         help="ledger: which source to read, by register id")
@@ -483,6 +502,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", help="evaluate against another project root")
     parser.add_argument("--write", action="store_true",
                         help="report: write docs/harness-status.md; "
+                             "coverage: write derived/mli/coverage.json; "
                              "drift: republish only the divergent artefacts")
     parser.add_argument("--body", action="store_true",
                         help="drift: print the differences as a pull request "
@@ -508,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     return {"status": _cmd_status, "probes": _cmd_probes,
             "report": _cmd_report, "ledger": _cmd_ledger,
             "diff": _cmd_diff, "drift": _cmd_drift,
-            "oasis": _cmd_oasis}[command](args)
+            "oasis": _cmd_oasis, "coverage": _cmd_coverage}[command](args)
 
 
 if __name__ == "__main__":

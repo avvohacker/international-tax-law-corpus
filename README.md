@@ -35,6 +35,11 @@ the design under `site/assets/` is. It gives you:
 * the **Model ↔ MLI crossing**, read in both directions: every Model Article
   names the MLI Articles that target it (or says that none does), and every
   mapping row links to each edition that prints the Article it changes;
+* a **coverage page** joining the 107 rows of the signatories table with the
+  103 published positions: which row has a document, which seven do not and
+  why, the three companion documents, and the documents whose name the rule
+  could not decide — computed once with the server's own matching rule into
+  `derived/mli/coverage.json`;
 * a **full-text search** over every Article — 67 Model articles and the 39
   Articles of the MLI Convention — and every published position: the inverted
   index is generated into `site/search-index.json` and queried in the browser,

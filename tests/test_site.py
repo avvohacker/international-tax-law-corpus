@@ -192,6 +192,63 @@ def anchor_number(number: str) -> str:
     return "".join(character for character in number if character.isalnum())
 
 
+def test_the_coverage_page_reconciles_the_table_and_the_positions(atlas):
+    document = json.loads(
+        (ROOT / "derived" / "mli" / "coverage.json").read_text(encoding="utf-8")
+    )
+    text = (atlas / "mli" / "coverage.html").read_text(encoding="utf-8")
+    assert text.count('class="coverage-row"') == document["counts"]["rows"] == 107
+    assert text.count('class="coverage-tag"') == document["counts"]["companions"]
+    for row in document["rows"]:
+        for item in row["documents"]:
+            assert f'positions/{item["slug"]}.html' in text, item["slug"]
+        for entry in row["unread"]:
+            # The gap is checkable: the page carries the whole digest.
+            assert entry["sha256"] in text, entry["file"]
+
+
+def test_the_coverage_page_publishes_a_name_the_rule_cannot_decide():
+    """The empty class is still rendered, and its content is the reason."""
+    synthetic = {
+        "format": "itl-mli-coverage-v1",
+        "status_as_of": "1 January 2026",
+        "counts": {
+            "rows": 1,
+            "documents": 1,
+            "jurisdictions_with_a_position": 0,
+            "companions": 0,
+            "without_a_position": 1,
+            "unread": 0,
+            "unattached_unread": 0,
+            "undecidable": 1,
+        },
+        "rows": [
+            {
+                "no": 1,
+                "jurisdiction": "Freedonia",
+                "status": "none",
+                "documents": [],
+                "unread": [],
+            }
+        ],
+        "undecidable": [
+            {
+                "slug": "united",
+                "country": "United",
+                "verdict": "ambiguous",
+                "method": "AMBIGUOUS: two rows share the leading words of 'United'",
+            }
+        ],
+        "unattached_unread": [],
+    }
+    text = build_site.build_coverage(
+        synthetic, {"rows": [{"no": 1, "jurisdiction": "Freedonia"}]}
+    )
+    assert "Names the rule could not decide" in text
+    assert "ambiguous" in text and "United" in text
+    assert "AMBIGUOUS: two rows share the leading words" in text
+
+
 def test_the_map_draws_every_jurisdiction(atlas):
     text = (atlas / "mli" / "index.html").read_text(encoding="utf-8")
     assert "Every jurisdiction in the table is drawn." in text

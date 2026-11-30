@@ -35,7 +35,7 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
-from harness import akn, corpus, diff, ledger, mli, views
+from harness import akn, corpus, coverage, diff, ledger, mli, views
 
 
 def live_artifacts(root: Path, destination: Path) -> dict[str, Path]:
@@ -139,6 +139,12 @@ def live_artifacts(root: Path, destination: Path) -> dict[str, Path]:
         for path in diff.write(destination / corpus.DERIVED, family,
                                ordered[0], ordered[-1], root=destination):
             live[path.relative_to(destination).as_posix()] = path
+    # The coverage page's join is rebuilt from the live table and the live
+    # positions in `destination`, not from the stored ones: a coverage claim
+    # that agreed with a table the corpus no longer holds would be a view of a
+    # reading nobody published.
+    for path in coverage.write(destination):
+        live[path.relative_to(destination).as_posix()] = path
     return live
 
 

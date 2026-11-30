@@ -59,8 +59,8 @@ answering around it.
 ## The atlas
 
 `tools/build_site.py` writes `site/index.html`, the two Model pages, the edition
-diff, the MLI atlas, one page per position, `site/search.html` and
-`site/search-index.json`. It is a view, not a second corpus:
+diff, the MLI atlas, the coverage page, one page per position, `site/search.html`
+and `site/search-index.json`. It is a view, not a second corpus:
 
 * it reads only committed artefacts and the vendored Natural Earth boundaries;
   no PDF, no network, no new dependency;
@@ -82,13 +82,13 @@ diff, the MLI atlas, one page per position, `site/search.html` and
 
 ## Generated files are not edited by hand
 
-`docs/harness-status.md`, `mcp/docs/status.md`,
+`docs/harness-status.md`, `derived/mli/coverage.json`, `mcp/docs/status.md`,
 `mcp/fixtures/expected-answers.json` and `mcp/fixtures/verdicts/*.json` are
 written by commands, and a test compares each with what its command writes:
-`python -m harness --write` (corpus), `python -m itl_mcp.status --write`,
-`python -m itl_mcp.drift --write` and `python -m itl_mcp.skeleton --write` (in
-`mcp/`, with the two roots exported). Hand-editing one turns a check into a copy
-of itself.
+`python -m harness --write` (corpus), `python -m harness coverage --write`,
+`python -m itl_mcp.status --write`, `python -m itl_mcp.drift --write` and
+`python -m itl_mcp.skeleton --write` (in `mcp/`, with the two roots exported).
+Hand-editing one turns a check into a copy of itself.
 
 A committed verdict is a claim with a date. `mcp/fixtures/verdicts/` holds the
 citable half of each verdict, with the digest of every input it was computed
