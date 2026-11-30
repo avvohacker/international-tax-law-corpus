@@ -89,14 +89,14 @@ env:
     or bilingual_headings_are_not_interleaved_across_rows
     or title_cells_hold_each_printed_number_once
     or p06_the_lists_are_the_tables_the_page_prints)
-  # The rest of the suite, split around the one test that rebuilds the corpus:
-  # it is the rest's heaviest single test, so it runs as its own shard beside
-  # the others instead of behind them. `REST_B` is the complement of the gate
-  # and of that rebuild.
+  # The rest of the suite, split around the drift's own tests: they rebuild the
+  # corpus, compare it byte for byte and check the family cache, so they run
+  # together as one shard - one rebuild, not four - beside the others.
+  # `REST_B` is the complement of the gate and of the drift tests.
   REST_A: >-
-    f07_every_published_artefact_matches_a_fresh_reading
+    f07
   REST_B: >-
-    not (p05 or p06 or f07_every_published_artefact_matches_a_fresh_reading)
+    not (p05 or p06 or f07)
 
 jobs:
   control:
@@ -386,10 +386,10 @@ jobs:
         if: matrix.shard == 'reader-c'
         run: python -m pytest -q -k "$READER_C" --durations=0
 
-      - name: Does the corpus match a fresh reading, on this interpreter?
-        # The one test in the rest that rebuilds the corpus and compares it with
-        # the committed copy; it is the rest's heaviest single test, so it runs
-        # as its own shard beside the suite.
+      - name: Do the drift's own tests hold, on this interpreter?
+        # The five tests that rebuild the corpus, compare it with the committed
+        # copy, check the family cache and the source declarations; they run as
+        # one shard so the rebuild is paid once.
         if: matrix.shard == 'rest-a'
         run: python -m pytest -q -k "$REST_A" --durations=0
 
