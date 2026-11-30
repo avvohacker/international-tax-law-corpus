@@ -16,7 +16,6 @@ because a directory name is not an absolute path.
 """
 import re
 import shutil
-from functools import lru_cache
 
 from harness import report
 from support import ROOT
@@ -24,15 +23,9 @@ from support import ROOT
 SOURCES_SUMMARY = re.compile(r"^- sources: (\d+) — (\d+) built", re.M)
 SOURCES_HEADING = "## Sources, and what is built from each"
 
-# Rendering the board runs every probe and reads the sources, so it is done
-# once for the whole file rather than once per test - but on first use, not at
-# import: every `pytest -k ...` job in CI imports this module at collection, and
-# the page-reading shards never read a board. A module-level render made those
-# jobs pay for one they did not use.
-@lru_cache(maxsize=1)
-def board() -> str:
-    """The board, rendered once in this process."""
-    return report.render(ROOT)
+# Rendering the board runs every probe, so it is done once for the whole file
+# rather than once per test.
+BOARD = report.render(ROOT)
 
 
 def _table_rows(text):
@@ -61,7 +54,7 @@ def _table_rows(text):
 def test_the_committed_board_is_what_the_command_writes():
     """`python -m harness report` is the only author of this file."""
     committed = (ROOT / "docs" / "harness-status.md").read_text(encoding="utf-8")
-    assert committed == board(), (
+    assert committed == BOARD, (
         "docs/harness-status.md is not what `python -m harness --write` "
         "writes now: regenerate it rather than editing it")
 
@@ -74,7 +67,7 @@ def test_the_summary_counts_the_table_below_it():
     documents was counted as not built. A reader had to reconcile the two by
     hand; this test does not let the two drift apart again.
     """
-    text = board()
+    text = BOARD
     summary = SOURCES_SUMMARY.search(text)
     assert summary, "the board no longer prints a sources summary line"
     declared, built = (int(g) for g in summary.groups())

@@ -286,9 +286,7 @@ jobs:
     # skipped by a green run in another. The corpus comparison lives in the
     # suite itself (`test_f07_every_published_artefact_matches_a_fresh_reading`),
     # so the drift control is one rebuild per interpreter and the old separate
-    # `harness drift` step that repeated it is gone. The board's module renders
-    # on first use rather than at import, so a page-reading shard no longer pays
-    # for a board it never reads.
+    # `harness drift` step that repeated it is gone.
     #
     # This job fetches through the same cache as the control above, so the
     # floor and the newest release do not download 135.7 MB the control job has
