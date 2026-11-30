@@ -10,6 +10,12 @@ name: Publish atlas
 # exist yet, with the `pages: write` permission this workflow already asks for.
 # If a repository policy refuses that, Settings -> Pages -> Source must be set
 # to "GitHub Actions" once; after that this workflow is the whole publication.
+#
+# The last job is the one that would notice a publication that did not happen:
+# `deploy-pages` succeeding proves the upload, not that the site answers or
+# that what answers is what this commit builds. So the smoke job fetches the
+# published page, the search page and the index, and compares the last two
+# with a fresh build of the same commit, byte for byte.
 
 on:
   push:
@@ -57,6 +63,71 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  smoke:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          # The same interpreter the build job used: the comparison below is
+          # byte for byte, so a different Python must not be one more variable.
+          python-version: "3.13"
+      - name: Does the published site answer with the bytes this commit builds?
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${PAGE_URL:-}" ]; then
+            echo "::error::the deploy job reported no page URL; nothing was verified"
+            exit 1
+          fi
+
+          # The same command the build job ran, from the same commit: what is
+          # published must be this, not a page from an earlier artefact.
+          python3 tools/build_site.py --out /tmp/built
+
+          base="${PAGE_URL%/}"
+          status=""
+          for attempt in 1 2 3 4 5 6; do
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "$base/" || true)
+            [ "$status" = "200" ] && break
+            echo "attempt $attempt: $base/ answered ${status:-nothing}; waiting for the CDN"
+            sleep 10
+          done
+          if [ "$status" != "200" ]; then
+            echo "::error::$base/ did not answer 200 (last status: ${status:-none})"
+            exit 1
+          fi
+
+          for path in search.html search-index.json assets/search.js \
+                      model/2021.html mli/index.html; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "$base/$path")
+            if [ "$code" != "200" ]; then
+              echo "::error::$base/$path answered $code"
+              exit 1
+            fi
+            echo "$path answered 200"
+          done
+
+          curl -sS "$base/search-index.json" -o /tmp/live-index.json
+          curl -sS "$base/search.html" -o /tmp/live-search.html
+          cmp /tmp/built/search-index.json /tmp/live-index.json
+          cmp /tmp/built/search.html /tmp/live-search.html
+          echo "the published index and search page are byte-identical to a fresh build"
+
+          # A JSON body served as text/plain would render in a browser and
+          # break fetch(); the extension is not the claim, the header is.
+          ctype=$(curl -sSI "$base/search-index.json" | tr -d '\r' \
+                  | awk -F': ' 'tolower($1)=="content-type"{print $2; exit}')
+          case "$ctype" in
+            application/json*) echo "search-index.json served as $ctype" ;;
+            *) echo "::error::search-index.json served as ${ctype:-no content type}"; exit 1 ;;
+          esac

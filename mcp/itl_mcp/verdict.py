@@ -808,23 +808,67 @@ def _article_reading(
     return said
 
 
-def _load_position(corpus: Path, party: str) -> dict | None:
-    """Find a party's position file, by the name the corpus slugs it under.
-
-    The slug is the jurisdiction name in lowercase with spaces hyphenated, so
-    matching is done on the slug with the same leading-words rule used for the
-    signatories table. Matching on the first word alone would load the United
-    Kingdom's file for the United States, because both start with ``united``.
-    """
+def _position_documents(corpus: Path) -> list[dict]:
+    """Every published position document the corpus holds, in slug order."""
     directory = corpus / "corpora" / "mli" / "positions"
     if not directory.is_dir():
-        return None
+        return []
+    documents = []
     for path in sorted(directory.glob("*.json")):
         if path.name == "batch-report.json":
             continue
-        if _same_jurisdiction(path.stem.replace("-", " "), party):
-            return artefacts.document(path)
-    return None
+        document = artefacts.document(path)
+        if isinstance(document, dict):
+            documents.append(document)
+    return documents
+
+
+def _load_position(corpus: Path, party: str) -> dict | None:
+    """Find a party's position document by the name the document prints.
+
+    The filename is a slug, and a slug drops what a name carries: the corpus
+    holds ``cote-d-ivoire.json`` and ``turkiye.json`` for documents that print
+    ``Côte d'Ivoire`` and ``Türkiye``, and ``china-people-s-republic-of.json``
+    for ``China (People’s Republic of)``. Matching on the slug therefore missed
+    five jurisdictions whose documents are here, and a miss here is not a gap
+    in the data: it is this server failing to see a document it holds. The
+    match is made on the document's own ``country``, the name the publisher
+    printed and the table spells, using the same rule ``find_party`` uses.
+
+    A jurisdiction can file more than one document (``is_companion``):
+    additional notifications, a draft, a provisional reading. The base document
+    carries the position; Czechia's additional-notifications note holds no
+    covered-agreements rows at all, so loading it instead would make every
+    Czech treaty look unlisted. The base wins when both match, and a companion
+    is returned only when it is the only document there is. Two candidates at
+    the same level are a defect in the corpus, and this refuses rather than
+    picking one by filename.
+    """
+    matches = [
+        document
+        for document in _position_documents(corpus)
+        if _same_jurisdiction(str(document.get("country") or ""), party)
+    ]
+    if not matches:
+        return None
+    bases = [document for document in matches if not document.get("is_companion")]
+    if len(bases) == 1:
+        return bases[0]
+    if not bases:
+        if len(matches) == 1:
+            return matches[0]
+        raise Undecidable(
+            f"{len(matches)} position documents name {party!r} and none declares "
+            f"itself the base "
+            f"({', '.join(str(document.get('slug')) for document in matches)}); "
+            f"refusing to pick one by filename"
+        )
+    raise Undecidable(
+        f"{len(bases)} position documents claim to be the base for {party!r} "
+        f"({', '.join(str(document.get('slug')) for document in bases)}); the "
+        f"corpus declares one per jurisdiction, so this is a defect rather "
+        f"than a choice"
+    )
 
 
 def as_modified(roots: Roots, treaty_id: str) -> Verdict:

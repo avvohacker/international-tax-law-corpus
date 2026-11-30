@@ -115,6 +115,83 @@ def test_every_article_anchor_is_reachable(atlas):
         assert wanted <= anchors, f"{edition}: unreachable anchors {wanted - anchors}"
 
 
+def mapping_rows() -> list[dict]:
+    return json.loads(
+        (ROOT / "corpora" / "mli" / "mapping.json").read_text(encoding="utf-8")
+    )["rows"]
+
+
+def article_section(text: str, number: str) -> str:
+    found = re.search(
+        rf'<article class="article" id="art-{re.escape(number)}">(.*?)</article>',
+        text,
+        re.S,
+    )
+    assert found, f"the page prints no Article {number}"
+    return found.group(1)
+
+
+def test_every_mapping_target_links_to_the_article_it_changes(atlas):
+    """The mapping is not a dead table: each target reaches the Article."""
+    page = (atlas / "mli" / "index.html").read_text(encoding="utf-8")
+    anchors_2017 = set(
+        re.findall(
+            r'<article class="article" id="art-([^"]+)"',
+            (atlas / "model" / "2017.html").read_text(encoding="utf-8"),
+        )
+    )
+    for row in mapping_rows():
+        for group in row.get("targets", []):
+            for number in group:
+                assert f'../model/2021.html#art-{anchor_number(number)}' in page, (
+                    row["article"],
+                    number,
+                )
+                if number in anchors_2017:
+                    assert f'../model/2017.html#art-{anchor_number(number)}' in page
+
+
+def test_a_model_article_names_the_mli_articles_that_target_it(atlas):
+    """The other direction: an Article says which MLI Articles change it."""
+    targets: dict[str, set[str]] = {}
+    for row in mapping_rows():
+        for group in row.get("targets", []):
+            for number in group:
+                targets.setdefault(number, set()).add(row["article"])
+    text = (atlas / "model" / "2021.html").read_text(encoding="utf-8")
+    for number, articles in sorted(targets.items()):
+        section = article_section(text, number)
+        for article in sorted(articles):
+            assert f'mli/index.html#mli-art-{article}"' in section, (number, article)
+
+
+def test_a_model_article_no_mli_article_targets_says_so(atlas):
+    """Silence would be indistinguishable from a mapping nobody checked."""
+    targeted = {
+        str(number)
+        for row in mapping_rows()
+        for group in row.get("targets", [])
+        for number in group
+    }
+    text = (atlas / "model" / "2021.html").read_text(encoding="utf-8")
+    untargeted = [
+        number
+        for number in re.findall(r'<article class="article" id="art-([^"]+)"', text)
+        if number not in targeted
+    ]
+    assert untargeted, "every Article is targeted; the quiet branch is untested"
+    for number in untargeted:
+        assert (
+            "No MLI Article targets this Article in the corpus mapping."
+            in article_section(text, number)
+        ), number
+
+
+def anchor_number(number: str) -> str:
+    """The part of the anchor `article_anchor` keeps: letters and digits only."""
+    return "".join(character for character in number if character.isalnum())
+
+
 def test_the_map_draws_every_jurisdiction(atlas):
     text = (atlas / "mli" / "index.html").read_text(encoding="utf-8")
     assert "Every jurisdiction in the table is drawn." in text

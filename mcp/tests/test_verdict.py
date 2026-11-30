@@ -31,6 +31,7 @@ from itl_mcp.verify import (
 )
 from itl_mcp.verdict import (
     Undecidable,
+    _load_position,
     _same_jurisdiction,
     _shares_leading_words,
     as_modified,
@@ -191,6 +192,79 @@ def test_jurisdiction_aliases_and_markers(a, b, expected):
 def test_normalise_strips_footnote_markers():
     assert normalise("United Kingdom*") == "United Kingdom"
     assert normalise("  Curaçao* ") == "Curaçao"
+
+
+# --------------------------------------------------------------------------
+# finding a party's position document
+# --------------------------------------------------------------------------
+
+# The five whose filename is not their name: a slug drops the accents,
+# apostrophes and parentheses these print, and matching on the slug missed
+# documents the corpus holds. A miss here reads as a gap in the data, which is
+# the one thing it is not.
+@pytest.mark.parametrize("party", [
+    "China (People’s Republic of)",
+    "Côte d'Ivoire",
+    "Curaçao*",
+    "Hong Kong (China)",
+    "Türkiye",
+])
+def test_the_position_lookup_matches_the_printed_name(corpus_root, party):
+    position = _load_position(corpus_root, party)
+    assert position is not None, party
+    assert _same_jurisdiction(position["country"], party), party
+    assert not position.get("is_companion"), party
+
+
+def test_czechia_loads_the_base_document_not_the_empty_companion(corpus_root):
+    """The companion lists no covered agreements; the base lists them all."""
+    position = _load_position(corpus_root, "Czechia")
+    assert position is not None
+    assert position["slug"] == "czechia"
+    companion = json.loads(
+        (
+            corpus_root
+            / "corpora"
+            / "mli"
+            / "positions"
+            / "czechia-additional-notifications.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert companion["is_companion"] is True
+    assert companion["covered_agreements"] == []
+    assert position["covered_agreements"]
+    assert position["n_covered"] > 0
+
+
+def test_two_base_documents_for_one_name_refuse(tmp_path):
+    """Two bases for one jurisdiction is a corpus defect, not a tie to break."""
+    directory = tmp_path / "corpora" / "mli" / "positions"
+    directory.mkdir(parents=True)
+    for slug in ("freedonia-base", "freedonia-other-base"):
+        (directory / f"{slug}.json").write_text(
+            json.dumps(
+                {"slug": slug, "country": "Freedonia", "is_companion": False}
+            ),
+            encoding="utf-8",
+        )
+    with pytest.raises(Undecidable) as excinfo:
+        _load_position(tmp_path, "Freedonia")
+    assert "claim to be the base" in str(excinfo.value)
+
+
+def test_a_lone_companion_is_better_than_no_document(tmp_path):
+    """Only a companion is still a document; refusing would invent a gap."""
+    directory = tmp_path / "corpora" / "mli" / "positions"
+    directory.mkdir(parents=True)
+    (directory / "freedonia-notes.json").write_text(
+        json.dumps(
+            {"slug": "freedonia-notes", "country": "Freedonia", "is_companion": True}
+        ),
+        encoding="utf-8",
+    )
+    position = _load_position(tmp_path, "Freedonia")
+    assert position is not None
+    assert position["slug"] == "freedonia-notes"
 
 
 # --------------------------------------------------------------------------

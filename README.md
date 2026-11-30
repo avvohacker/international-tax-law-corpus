@@ -32,6 +32,9 @@ the design under `site/assets/` is. It gives you:
   39 Convention Articles and what each one does, and **one page per published
   position** with its reservations, notifications, choices, covered agreements
   and the lists its reservations announce;
+* the **Model ↔ MLI crossing**, read in both directions: every Model Article
+  names the MLI Articles that target it (or says that none does), and every
+  mapping row links to each edition that prints the Article it changes;
 * a **full-text search** over every Article — 67 Model articles and the 39
   Articles of the MLI Convention — and every published position: the inverted
   index is generated into `site/search-index.json` and queried in the browser,
@@ -43,7 +46,10 @@ The first Pages run cannot create the site with the repository's automatic
 token — the API answers `Resource not accessible by integration`. Enable it once
 under **Settings → Pages → Source: GitHub Actions**, then re-run **Publish
 atlas**. After that the workflow republishes on every push that changes an
-artefact; the `enablement` step becomes a no-op once the site exists.
+artefact; the `enablement` step becomes a no-op once the site exists. A `smoke`
+job then fetches what was published and compares the search page and the index
+with a fresh build of the same commit, byte for byte, so a deployment that
+uploaded the wrong bytes fails the run instead of being found by a reader.
 
 ## What the corpus holds
 

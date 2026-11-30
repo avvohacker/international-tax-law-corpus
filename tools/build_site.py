@@ -507,10 +507,26 @@ def toc(edition: Edition) -> str:
     return '<nav class="article-toc" aria-label="Articles">' + "".join(rows) + "</nav>"
 
 
-def article_html(edition: Edition, node: dict) -> str:
+def article_html(
+    edition: Edition, node: dict, mli_by_article: dict[str, list[dict]]
+) -> str:
     body = markdown_to_html(edition._view(node))
     number = re.sub(r"\s+", "", re.sub(r"^Article\s*", "", node["number"], flags=re.I))
     md = edition.view_paths[f"article-{number}"]
+    touched = mli_by_article.get(number, [])
+    if touched:
+        items = " · ".join(
+            f'<a href="../mli/index.html#mli-art-{esc(row["article"])}">'
+            f'Article {esc(row["article"])}</a> {esc(row["title"])} '
+            f'<em>({esc(MLI_EFFECT.get(row["mode"], row["mode"]))})</em>'
+            for row in touched
+        )
+        mli = f'<p class="article-mli"><span class="eyebrow">MLI</span> {items}</p>'
+    else:
+        mli = (
+            '<p class="article-mli"><span class="eyebrow">MLI</span> '
+            "No MLI Article targets this Article in the corpus mapping.</p>"
+        )
     source = (
         f'<p class="article-tools">Source page {esc(node.get("page", ""))} · '
         f'<a href="{esc(github(md))}">Markdown view</a> · '
@@ -518,11 +534,51 @@ def article_html(edition: Edition, node: dict) -> str:
     )
     return (
         f'<article class="article" id="{article_anchor(node)}">'
-        f'<div class="article-body">{body}</div>{source}</article>'
+        f'<div class="article-body">{body}</div>{mli}{source}</article>'
     )
 
 
-def build_edition(edition: Edition) -> str:
+MLI_MODE_LABELS = {
+    "none": "No provision replaced",
+    "overlay": "Overlay",
+    "replace": "Replace",
+    "preamble": "Preamble",
+    "admin": "Administrative",
+    "arbitration_part_vi": "Arbitration (Part VI)",
+    "support": "Supporting provision",
+}
+
+# What a mapping row does, as a word that reads inside the sentence an Article
+# page prints. Kept beside the table's labels so the two surfaces cannot
+# describe the same row with different words.
+MLI_EFFECT = {
+    "none": "no provision replaced",
+    "overlay": "overlay",
+    "replace": "replace",
+    "preamble": "preamble",
+    "admin": "administrative",
+    "arbitration_part_vi": "arbitration, Part VI",
+    "support": "supporting provision",
+}
+
+
+def mli_index(mapping: dict) -> dict[str, list[dict]]:
+    """The MLI Articles that target each base-text Article, by its number.
+
+    A mapping row's `targets` is a list of groups ("Article 1 and 4" is one
+    group of two), so a target Article is reached from every group that names
+    it. This is the inverse of `mapping_table`, kept as one function so the two
+    directions cannot disagree about what a row targets.
+    """
+    index: dict[str, list[dict]] = {}
+    for row in mapping["rows"]:
+        for group in row.get("targets", []):
+            for number in group:
+                index.setdefault(str(number), []).append(row)
+    return index
+
+
+def build_edition(edition: Edition, mli_by_article: dict[str, list[dict]]) -> str:
     totals = edition.totals()
     other = "2021" if edition.edition == "2017" else "2017"
     body = [
@@ -567,7 +623,9 @@ def build_edition(edition: Edition) -> str:
             f'{markdown_to_html(edition.views.get("preamble", ""))}'
             f'</div></article>'
         )
-    body.extend(article_html(edition, node) for node in edition.articles)
+    body.extend(
+        article_html(edition, node, mli_by_article) for node in edition.articles
+    )
     body.extend(["</div>", "</div>", "</section>"])
     return page(
         title=f"UN Model — {edition.edition}",
@@ -1185,16 +1243,31 @@ def signatories_table(rows: list[dict], positions: dict[str, dict]) -> str:
     )
 
 
-def mapping_table(mapping: dict) -> str:
-    rows = []
-    labels = {
-        "none": "No provision replaced",
-        "overlay": "Overlay",
-        "replace": "Replace",
+def target_links(group: list[str], editions: dict[str, Edition]) -> str:
+    """The Articles a mapping row targets, each linked where it is printed."""
+    printed = {
+        edition: {
+            re.sub(r"\s+", "", re.sub(r"^Article\s*", "", node["number"], flags=re.I))
+            for node in editions[edition].articles
+        }
+        for edition in editions
     }
+    parts = []
+    for number in group:
+        anchors = "".join(
+            f' · <a href="../model/{edition}.html#art-{esc(number)}">{edition}</a>'
+            for edition in ("2021", "2017")
+            if number in printed[edition]
+        )
+        parts.append(f"Article {esc(number)}{anchors}")
+    return " and ".join(parts)
+
+
+def mapping_table(mapping: dict, editions: dict[str, Edition]) -> str:
+    rows = []
     for row in mapping["rows"]:
         targets = ", ".join(
-            "Article " + " and ".join(target) for target in row.get("targets", [])
+            target_links(target, editions) for target in row.get("targets", [])
         ) or "—"
         note = row.get("note", "")
         rows.append(
@@ -1203,13 +1276,14 @@ def mapping_table(mapping: dict) -> str:
             f'<td class="title-cell"><strong>{esc(row["title"])}</strong>'
             f'<span class="mapping-note">{esc(note)}</span></td>'
             f'<td><span class="badge mode-{esc(row["mode"])}">'
-            f'{esc(labels.get(row["mode"], row["mode"]))}</span></td>'
-            f'<td>{esc(targets)}</td><td class="num">{esc(row["page"])}</td></tr>'
+            f'{esc(MLI_MODE_LABELS.get(row["mode"], row["mode"]))}</span></td>'
+            f'<td>{targets}</td><td class="num">{esc(row["page"])}</td></tr>'
         )
     return (
         '<div class="table-wrap"><table class="catalogue mapping-table">'
         '<caption>39 Articles, with the titles read from the Convention’s own text. '
-        '“Targets” are the base-text Articles a row changes.</caption>'
+        '“Targets” are the base-text Articles a row changes, each linking to the '
+        'edition that prints it.</caption>'
         "<thead><tr><th>MLI</th><th>Article</th><th>Effect</th><th>Targets</th>"
         "<th>Page</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table></div>"
     )
@@ -1287,6 +1361,7 @@ def gaps_section(batch: dict, signatories: dict) -> str:
 
 
 def build_mli(
+    editions: dict[str, Edition],
     positions: dict[str, dict],
     signatories: dict,
     mapping: dict,
@@ -1363,7 +1438,7 @@ def build_mli(
     <p class="lede">A row says whether an Article replaces a provision, overlays it,
     or only defines a term. Targets are the base-text Articles the row changes, by
     the number the Model prints.</p>
-    {mapping_table(mapping)}
+    {mapping_table(mapping, editions)}
   </div>
 </section>
 
@@ -1844,11 +1919,15 @@ def build(out: Path) -> list[Path]:
         Path("index.html"): build_home(
             editions, positions, signatories, mapping, batch, diff
         ),
-        Path("model/2017.html"): build_edition(editions["2017"]),
-        Path("model/2021.html"): build_edition(editions["2021"]),
+        Path("model/2017.html"): build_edition(
+            editions["2017"], mli_index(mapping)
+        ),
+        Path("model/2021.html"): build_edition(
+            editions["2021"], mli_index(mapping)
+        ),
         Path("model/diff.html"): build_diff(editions),
         Path("mli/index.html"): build_mli(
-            positions, signatories, mapping, batch
+            editions, positions, signatories, mapping, batch
         ),
         Path("search.html"): build_search_page(search_index),
         Path("search-index.json"): json.dumps(
