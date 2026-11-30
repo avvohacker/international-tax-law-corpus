@@ -142,13 +142,18 @@ is stale.
   `harness/discipline/machine_traces.py`, and the tests run it under the CI
   account as well.
 * **A commit message ends with what changed, not with the tool that changed it.**
-  No footer naming an assistant: no `Generated with …` line, and no co-author
-  trailer carrying a tool's name or a `noreply@` address. This is a request to
-  the agent, not a test, deliberately — the family rebuilt both of its histories
-  once to take these out, and the cheapest place not to have one is the moment
-  of writing. A tool that appends one by default has signed something nobody
-  chose to sign: strip it before the commit, and if one is already in the branch
-  you are working on, amend or rebase it away and say what you did.
+  No footer naming a tool, an assistant or a persona: no `Generated with …`
+  line, and no co-author trailer carrying a tool's name, a `noreply@` address,
+  or one of the names this family's agents have worn — `freebuff`, `codebuff`,
+  `zio paperone` included. A `Co-authored-by` trailer is not a signature: it
+  declares a second author, so a tool that appends one by default has added a
+  name nobody chose to the commit and to the repository's contributor list.
+  This is a
+  request to the agent, not a test, deliberately — the family rebuilt both of
+  its histories once to take these out, and the cheapest place not to have one
+  is the moment of writing. Strip it before the commit, and if one is already
+  in the branch you are working on, amend or rebase it away and say what you
+  did.
 * **Prose here is dense on purpose.** It states what is known, by what check,
   and what is not: do not soften a limitation into a promise, and do not delete
   a stated defect. `SPEC.md` holds the invariants, one per section.
@@ -163,7 +168,9 @@ is stale.
   `https://github.com/avvohacker/international-tax-law-corpus`.
 * The sole author for every commit is `Avvohacker <avvohacker@gmail.com>`.
 * Do not add tool, assistant or co-author attribution to commits, source,
-  documentation, generated files or GitHub metadata.
+  documentation, generated files or GitHub metadata. No agent, tool or persona
+  as author or co-author — `freebuff`, `codebuff`, `zio paperone` included: the
+  trailer adds a contributor, not a signature.
 * Do not commit caches, virtual environments, secrets or files outside the
   repository. `sources/` is fetched, never committed.
 * If a push is rejected, resolve the divergence without discarding user
