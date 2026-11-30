@@ -37,7 +37,7 @@
     });
   }
 
-  function search(index, query, kind) {
+  function search(index, query, kind, limit) {
     var wanted = queryTokens(query);
     if (!wanted.length) return [];
 
@@ -68,7 +68,7 @@
       if (a.doc.id !== b.doc.id) return a.doc.id < b.doc.id ? -1 : 1;
       return 0;
     });
-    return results.slice(0, MAX_RESULTS);
+    return results.slice(0, limit || MAX_RESULTS);
   }
 
   function foldWithMap(text) {
@@ -310,6 +310,14 @@
         "Type at least two characters — a word, an article number, a jurisdiction.";
       syncUrl("", select.value);
     });
+  }
+
+  // The engine is a browser asset first; this export exists so that
+  // `tests/test_site.py` can run it under Node over the generated index and
+  // compare its answers with the reference `search_documents`.
+  if (typeof module === "object" && module.exports) {
+    module.exports = { fold: fold, queryTokens: queryTokens, search: search };
+    return;
   }
 
   if (document.readyState === "loading") {

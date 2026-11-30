@@ -8,7 +8,11 @@ Four things are asserted here, and each one is a promise the site makes:
 * every relative link the site writes points at a page that exists, and no page
   carries the absolute path of the machine that built it;
 * the static search index covers every Article and position, resolves to the
-  pages it cites, and answers a known query the way the browser does.
+  pages it cites, and answers a known query the way the browser does — the
+  last of which is checked by running the real `site/assets/search.js` under
+  Node over the generated index and comparing every answer with
+  `build_site.search_documents`, so the two sides cannot drift apart while
+  each one passes its own tests.
 
 The builder reads only committed artefacts, so this file needs no source PDF
 and no network. It runs the real command in a temporary directory, which is
@@ -180,6 +184,110 @@ def test_the_search_finds_known_passages(atlas):
         "id"
     ] == "mli-position-gabon"
     assert build_site.search_documents(index, "zzzz-not-a-word") == []
+
+
+NODE = shutil.which("node")
+
+# Run by Node, not by the browser: the same file the page loads, over the index
+# the build just wrote. It prints the fold of every sample, the query tokens of
+# every query and, for each query, the ranked `[id, score]` pairs.
+PARITY_HARNESS = """
+const fs = require("fs");
+const engine = require(process.argv[2]);
+const index = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+const payload = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
+process.stdout.write(
+  JSON.stringify({
+    fold: payload.fold.map(function (value) {
+      return engine.fold(value);
+    }),
+    tokens: payload.queries.map(function (item) {
+      return engine.queryTokens(item.query);
+    }),
+    results: payload.queries.map(function (item) {
+      return engine
+        .search(index, item.query, item.kind, item.limit)
+        .map(function (result) {
+          return [result.doc.id, result.score];
+        });
+    }),
+  })
+);
+"""
+
+# The fold is the key the index and the browser share: if these diverge, a
+# query stops finding a document that is in the index, and no markup test sees
+# it. Accents, ligatures, dotted capitals and punctuation carry the cases.
+FOLD_SAMPLES = [
+    "Türkiye",
+    "Article 12B",
+    "permanent-establishment",
+    "  Double   Taxation  ",
+    "société",
+    "İstanbul",
+    "Côte d'Ivoire",
+    "naïve",
+    "Ærøskøbing",
+    "article 5 (permanent establishment)",
+]
+
+
+@pytest.mark.skipif(NODE is None, reason="node is needed to run site/assets/search.js")
+def test_the_browser_search_answers_like_the_reference(atlas, tmp_path):
+    index_path = atlas / "search-index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    queries = [
+        {"query": "permanent establishment", "kind": "article", "limit": 200},
+        {"query": "12B", "kind": "article", "limit": 50},
+        {"query": "12b", "kind": "all", "limit": 50},
+        {"query": "scope of the convention", "kind": "mli-article", "limit": 50},
+        {"query": "Türkiye", "kind": "position", "limit": 50},
+        {"query": "turkiye", "kind": None, "limit": 200},
+        {"query": "reservation", "kind": "all", "limit": 200},
+        {"query": "income", "kind": None, "limit": 200},
+        {"query": "  Digital   Services  ", "kind": "article", "limit": 25},
+        {"query": "covered agreements", "kind": "position", "limit": 200},
+        {"query": "the of", "kind": None, "limit": 10},
+        {"query": "", "kind": None, "limit": 10},
+        {"query": "zzzz-not-a-word", "kind": None, "limit": 10},
+    ]
+    harness = tmp_path / "parity.js"
+    harness.write_text(PARITY_HARNESS, encoding="utf-8")
+    payload = tmp_path / "queries.json"
+    payload.write_text(
+        json.dumps({"fold": FOLD_SAMPLES, "queries": queries}), encoding="utf-8"
+    )
+    run = subprocess.run(
+        [
+            NODE,
+            str(harness),
+            str(ROOT / "site" / "assets" / "search.js"),
+            str(index_path),
+            str(payload),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert run.returncode == 0, f"node could not run the search engine: {run.stderr}"
+    browser = json.loads(run.stdout)
+
+    assert browser["fold"] == [build_site.fold(value) for value in FOLD_SAMPLES]
+    assert browser["tokens"] == [
+        list(dict.fromkeys(build_site.tokens(item["query"]))) for item in queries
+    ], "the browser and the builder disagree on how a query is tokenised"
+
+    for item, answered in zip(queries, browser["results"]):
+        expected = [
+            [document["id"], document["score"]]
+            for document in build_site.search_documents(
+                index, item["query"], kind=item["kind"], limit=item["limit"]
+            )
+        ]
+        assert answered == expected, (
+            f"search.js and search_documents disagree on {item['query']!r} "
+            f"({item['kind']}): {len(answered)} answers against {len(expected)}"
+        )
 
 
 def test_the_search_page_carries_the_static_index(atlas):
