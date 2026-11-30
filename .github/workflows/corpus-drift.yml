@@ -89,6 +89,14 @@ env:
     or bilingual_headings_are_not_interleaved_across_rows
     or title_cells_hold_each_printed_number_once
     or p06_the_lists_are_the_tables_the_page_prints)
+  # The rest of the suite, split around the one test that rebuilds the corpus:
+  # it is the rest's heaviest single test, so it runs as its own shard beside
+  # the others instead of behind them. `REST_B` is the complement of the gate
+  # and of that rebuild.
+  REST_A: >-
+    f07_every_published_artefact_matches_a_fresh_reading
+  REST_B: >-
+    not (p05 or p06 or f07_every_published_artefact_matches_a_fresh_reading)
 
 jobs:
   control:
@@ -335,7 +343,7 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.14"]
-        shard: [reader-a, reader-b, reader-c, rest]
+        shard: [reader-a, reader-b, reader-c, rest-a, rest-b]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -378,12 +386,18 @@ jobs:
         if: matrix.shard == 'reader-c'
         run: python -m pytest -q -k "$READER_C" --durations=0
 
+      - name: Does the corpus match a fresh reading, on this interpreter?
+        # The one test in the rest that rebuilds the corpus and compares it with
+        # the committed copy; it is the rest's heaviest single test, so it runs
+        # as its own shard beside the suite.
+        if: matrix.shard == 'rest-a'
+        run: python -m pytest -q -k "$REST_A" --durations=0
+
       - name: Does everything else hold, on this interpreter?
-        # The complement of the whole gate: every test that is not `p05`/`p06`,
-        # including the corpus comparison that would otherwise be a second
-        # rebuild beside the suite.
-        if: matrix.shard == 'rest'
-        run: python -m pytest -q -k "not (p05 or p06)" --durations=10
+        # The rest of the suite: every test that is not `p05`/`p06` and not the
+        # rebuild above.
+        if: matrix.shard == 'rest-b'
+        run: python -m pytest -q -k "$REST_B" --durations=10
 
   discipline:
     # The other half of this family's anti-drift control. The jobs above hold the

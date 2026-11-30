@@ -152,10 +152,10 @@ prints the drift report and checks that every difference names a line or a
 field in one rebuild (`--with-schema`), where it used to rebuild the corpus
 twice. The block-reader gate runs as three shards beside the drift control
 rather than after it, and the pinned interpreter and each compatibility
-interpreter run the same four complementary partitions - the page-reading
-gates split by their measured cost into three, and everything else - so the
-floor and the newest release still run every test once, without a shard
-waiting for another to finish. A red check is a finding: the repository
+interpreter run the same five complementary partitions - the page-reading
+gates split by their measured cost into three, the published-artefact gate,
+and everything else - so the floor and the newest release still run every test
+once, without a shard waiting for another to finish. A red check is a finding: the repository
 says which fact moved and why, or says that the check could not run.
 
 ## Declared gaps
