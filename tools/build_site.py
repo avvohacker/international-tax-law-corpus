@@ -2108,8 +2108,7 @@ def build_home(
         standfirst=(
             "The UN Model Double Taxation Convention of 2017 and 2021, and the OECD "
             "material on the Multilateral Instrument — read from the official PDFs "
-            "into a structure that can be cited, article by article and jurisdiction "
-            "by jurisdiction."
+            "into a structure that can be cited."
         ),
         byline=(
             f"2017 and 2021 editions · MLI status as of "
