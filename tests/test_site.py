@@ -427,7 +427,9 @@ def test_the_browser_search_answers_like_the_reference(atlas, tmp_path):
 def test_the_search_page_carries_the_static_index(atlas):
     text = (atlas / "search.html").read_text(encoding="utf-8")
     assert 'id="search-form"' in text
-    assert 'src="assets/search.js"' in text
+    assert re.search(r'src="assets/search\.js(?:\?v=[0-9a-f]+)?"', text), (
+        "the search page does not load assets/search.js"
+    )
     assert 'href="search-index.json"' in text
     assert "209 documents" in text
 

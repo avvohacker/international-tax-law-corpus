@@ -22,6 +22,7 @@ under `site/assets/` are tracked because they are the design, not a view.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import re
@@ -32,6 +33,17 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def asset_version(name: str) -> str:
+    """The content hash of a tracked asset, so a changed file gets a new URL."""
+    return hashlib.sha256((ROOT / "site" / "assets" / name).read_bytes()).hexdigest()[:12]
+
+
+STYLE_V = asset_version("style.css")
+CORPUS_V = asset_version("corpus.css")
+APP_V = asset_version("app.js")
+SEARCH_V = asset_version("search.js")
 SITE = ROOT / "site"
 GEO = ROOT / "data" / "natural-earth" / "ne_50m_admin_0_countries.geojson"
 REPO = "https://github.com/avvohacker/international-tax-law-corpus"
@@ -256,8 +268,8 @@ def page(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)} — international-tax-law-corpus</title>
 <meta name="description" content="{esc(description)}">
-<link rel="stylesheet" href="{root}assets/style.css">
-<link rel="stylesheet" href="{root}assets/corpus.css">
+<link rel="stylesheet" href="{root}assets/style.css?v={STYLE_V}">
+<link rel="stylesheet" href="{root}assets/corpus.css?v={CORPUS_V}">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -278,7 +290,7 @@ def page(
     <p>Built from the committed artefacts by <code>tools/build_site.py</code>.</p>
   </div>
 </footer>
-<script src="{root}assets/app.js"></script>
+<script src="{root}assets/app.js?v={APP_V}"></script>
 </body>
 </html>
 """
@@ -908,7 +920,7 @@ def build_search_page(index: dict) -> str:
     </div>
   </div>
 </section>
-<script src="assets/search.js"></script>
+<script src="assets/search.js?v={SEARCH_V}"></script>
 """
     return page(
         title="Search the corpus",
