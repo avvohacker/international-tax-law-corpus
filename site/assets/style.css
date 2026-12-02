@@ -215,6 +215,7 @@ p { margin: 0 0 14px; }
 .map-about-map { font-size: 12px; line-height: 1.5; color: var(--muted); }
 
 .intro-grid { display: grid; grid-template-columns: 1.45fr 0.85fr; gap: 56px; align-items: start; }
+.intro-grid > * { min-width: 0; }
 .intro-grid h2 { margin-top: 0; }
 .callout {
   background: #efe7d6;
@@ -906,7 +907,7 @@ p { margin: 0 0 14px; }
 .catalogue-tools input:focus { outline: 2px solid var(--teal); outline-offset: 1px; }
 .shown { font-size: 12px; color: var(--muted); }
 .table-wrap { overflow-x: auto; border-top: 2px solid var(--ink); }
-.catalogue { width: 100%; border-collapse: collapse; font-size: 13px; }
+.catalogue { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .catalogue caption { text-align: left; color: var(--muted); font-size: 12px; padding: 8px 0; }
 .catalogue thead th {
   text-align: left;
@@ -915,11 +916,11 @@ p { margin: 0 0 14px; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
-  padding: 9px 8px;
+  padding: 11px 10px;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
 }
-.catalogue td { padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.catalogue td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .catalogue tbody tr:hover { background: #efe7d6; }
 .catalogue .year { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
 .title-cell { min-width: 330px; }
@@ -960,7 +961,7 @@ p { margin: 0 0 14px; }
 .method-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; margin-top: 30px; }
 .checks { margin: 0; padding-left: 18px; }
 .checks li { margin-bottom: 12px; font-size: 14px; line-height: 1.5; }
-code { font-family: var(--mono); font-size: 0.88em; background: rgba(0,0,0,0.06); padding: 1px 4px; }
+code { font-family: var(--mono); font-size: 0.88em; background: rgba(0,0,0,0.06); padding: 1px 4px; overflow-wrap: anywhere; }
 .section-dark code { background: rgba(255,255,255,0.10); }
 .license { margin-top: 44px; padding-top: 22px; border-top: 1px solid #3a352b; font-size: 13px; color: #b9ae9a; }
 .license p { margin-bottom: 10px; }
@@ -1001,6 +1002,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: rgba(0,0,0,0.06)
   .situation-key { margin-left: 73px; }
   .situation-facts { grid-template-columns: 1fr; }
   .stat { border-left: 0; padding-left: 0; }
+  .stats .stat + .stat { border-top: 1px solid var(--line); padding-top: 20px; }
   .tl-item { grid-template-columns: 1fr; gap: 8px; }
   .tl-dot { margin-top: 8px; }
   .catalogue { font-size: 12px; }
