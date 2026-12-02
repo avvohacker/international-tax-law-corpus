@@ -1908,6 +1908,21 @@ def build_home(
     body = f"""
 <section class="section" id="top">
   <div class="wrap">
+    <div class="doors">
+      <div class="door">
+        <p class="eyebrow">For machines</p>
+        <p><a href="{REPO}/tree/main/corpora">corpora/</a> — the AKN, JSON and
+        reading ledgers, hashed and byte-reproducible — and
+        <a href="{REPO}/tree/main/mcp">mcp/</a>, the MCP server that answers
+        from them; the contract is <a href="{REPO}/blob/main/SPEC.md">SPEC.md</a>.</p>
+      </div>
+      <div class="door">
+        <p class="eyebrow">For humans</p>
+        <p>This atlas, a view generated from the committed artefacts, and the
+        <a href="{REPO}/blob/main/docs/guide-maps-and-tables.md">guide for a
+        reader with no software background</a>.</p>
+      </div>
+    </div>
     {stats([
         (str(len(editions)), "Model editions", "2017 and 2021, in full"),
         (str(articles), "articles", "33 + 34, with alternatives as branches"),
@@ -1929,10 +1944,6 @@ def build_home(
         of it, rebuilt from the committed artefacts. It is not a commentary on the
         law and it is not legal advice: where the source is silent or unreadable, the
         page says so and names the reason.</p>
-        <p><a href="{REPO}">Read the repository</a> ·
-        <a href="{REPO}/blob/main/SPEC.md">The fidelity specification</a> ·
-        <a href="{REPO}/blob/main/docs/guide-maps-and-tables.md">A guide for a reader
-        with no software background</a></p>
       </div>
       <aside class="callout">
         <p class="eyebrow">The rule</p>

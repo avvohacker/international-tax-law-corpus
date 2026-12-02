@@ -498,3 +498,21 @@
   .article-layout { grid-template-columns: 1fr; }
   .option-card, .gap-list > li, .article { page-break-inside: avoid; }
 }
+
+/* The two doors on the home page: the corpus is for machines, this atlas for
+   humans. Two cards, side by side, above the six indicators. */
+.doors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0 0 26px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.door { padding: 16px 18px 18px; background: #fffdf8; }
+.door .eyebrow { margin: 0 0 6px; }
+.door p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.door a { color: var(--teal); }
+@media (max-width: 640px) {
+  .doors { grid-template-columns: 1fr; }
+}
