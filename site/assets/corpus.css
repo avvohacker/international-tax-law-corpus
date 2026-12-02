@@ -172,33 +172,38 @@
 .article-mli .eyebrow { display: block; margin: 0 0 4px; }
 
 /* One position. */
-.position-article { padding: 30px 0; border-top: 1px solid var(--line); }
-.position-article h2 { margin: 0 0 14px; font-size: 26px; line-height: 1.2; }
-.option-card {
+.position-article { padding: 38px 0; border-top: 1px solid var(--line); }
+.position-article h2 {
   margin: 0 0 16px;
-  padding: 18px 20px 20px;
+  font-size: clamp(28px, 2.8vw, 34px);
+  line-height: 1.2;
+}
+.option-card {
+  margin: 0 0 20px;
+  padding: 20px 22px 22px;
   background: #fffdf8;
   border: 1px solid var(--line);
   border-left: 4px solid var(--teal);
 }
 .option-kicker {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 10.5px;
+  line-height: 1.5;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--teal);
 }
-.option-text { margin: 0; font-size: 15px; line-height: 1.6; }
+.option-text { margin: 0; font-size: 16px; line-height: 1.65; }
 .scope {
-  margin-top: 16px;
-  padding-top: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
   border-top: 1px solid var(--line);
 }
 .scope > summary {
   cursor: pointer;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 1.5;
   color: var(--ink);
 }
@@ -208,25 +213,25 @@
   border-left: 3px solid var(--red);
 }
 .scope-head { margin: 0 0 6px; font-weight: 700; }
-.scope-table { margin-top: 10px; font-size: 12.5px; }
-.covered { margin-top: 14px; border: 1px solid var(--line); background: #fffdf8; }
+.scope-table { margin-top: 12px; font-size: 13px; }
+.covered { margin-top: 18px; border: 1px solid var(--line); background: #fffdf8; }
 .covered > summary {
-  padding: 14px 16px;
+  padding: 16px 18px;
   cursor: pointer;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .covered .table-wrap { border-top: 1px solid var(--line); }
-.covered-heading { margin-top: 48px; }
+.covered-heading { margin-top: 56px; }
 .reading-note {
-  margin: 0 0 22px;
-  padding: 12px 14px;
-  border-left: 3px solid var(--blue);
+  margin: 0 0 26px;
+  padding: 14px 16px;
+  border-left: 3px solid var(--gold);
   background: #f4eee1;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.6;
 }
-.companion { font-size: 14px; }
+.companion { font-size: 14.5px; }
 
 /* Catalogues. */
 .search-row {
@@ -492,8 +497,8 @@
   .stats-6 .stat { border-left: 0; padding-left: 0; }
   .entry-grid { grid-template-columns: 1fr; }
   .toc-list { columns: 1; }
-  .position-article h2 { font-size: 22px; }
-  .option-card { padding: 14px 14px 16px; }
+  .position-article h2 { font-size: 26px; }
+  .option-card { padding: 18px 16px 20px; }
   .search-form { flex-direction: column; }
   .search-form input[type="search"],
   .search-form select,
