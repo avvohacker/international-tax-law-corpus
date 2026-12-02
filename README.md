@@ -6,8 +6,8 @@
 [![license: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)](LICENSE)
 
 A citable corpus of the UN Model Double Taxation Convention (2017 and 2021) and
-the OECD material on the Multilateral Instrument — article by article, page by
-page, every gap declared — and the server in `mcp/` that answers from it.
+the OECD material on the Multilateral Instrument — article by article, every
+gap declared — and the server in `mcp/` that answers from it.
 
 **This is the only active repository of the project.** It holds the corpus, the
 atlas and the server. The bilateral treaty library is an external input: read at

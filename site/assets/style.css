@@ -66,8 +66,8 @@ h1 {
   margin-inline: auto;
   max-width: 980px;
   font-family: var(--serif);
-  font-size: clamp(44px, 7vw, 82px);
-  line-height: 0.98;
+  font-size: clamp(42px, 6.4vw, 76px);
+  line-height: 1.02;
   letter-spacing: -0.035em;
   font-weight: 600;
 }

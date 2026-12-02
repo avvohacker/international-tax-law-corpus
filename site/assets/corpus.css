@@ -516,3 +516,14 @@
 @media (max-width: 640px) {
   .doors { grid-template-columns: 1fr; }
 }
+
+/* A divider between the two rows of six indicators on wide screens. */
+@media (min-width: 981px) {
+  .stats-6 .stat:nth-child(n + 4) {
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+  }
+}
+
+/* The human door carries the gold the site gives the reader's side. */
+.door:last-child .eyebrow { color: var(--gold); }

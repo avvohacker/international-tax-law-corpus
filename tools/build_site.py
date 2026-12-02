@@ -599,7 +599,7 @@ def build_edition(edition: Edition, mli_by_article: dict[str, list[dict]]) -> st
         stats(
             [
                 (str(totals["articles"]), "articles", "read as nodes, not as text"),
-                (count(totals["pages"]), "source pages", "the whole PDF, page by page"),
+                (count(totals["pages"]), "source pages", "the whole PDF, not a sample"),
                 (str(totals["notes"]), "authorial notes", "anchored where the source prints them"),
                 (str(totals["paragraphs"] + totals["points"]), "paragraphs and points", "each one a unit"),
             ]
@@ -1946,7 +1946,7 @@ def build_home(
     <div class="intro-grid">
       <div>
         <p class="eyebrow">What this is</p>
-        <h2>A human view of a citable corpus, page by page.</h2>
+        <h2>A citable corpus, article by article.</h2>
         <p class="lede">The UN Model Double Taxation Convention of 2017 and 2021,
         and the OECD material on the Multilateral Instrument, read from the official
         PDFs into a structure that can be cited: every Article, paragraph and point
@@ -2093,7 +2093,7 @@ def build_home(
 </section>
 """
     return page(
-        title="International tax law, page by page.",
+        title="International tax law, from the sources.",
         description=(
             "A human view of a citable corpus: the UN Model Double Taxation "
             "Convention 2017 and 2021 and the OECD Multilateral Instrument, generated "
@@ -2107,8 +2107,9 @@ def build_home(
         kicker="A human view of a citable corpus · UN Model & OECD MLI",
         standfirst=(
             "The UN Model Double Taxation Convention of 2017 and 2021, and the OECD "
-            "material on the Multilateral Instrument — read from the sources, "
-            "article by article, jurisdiction by jurisdiction."
+            "material on the Multilateral Instrument — read from the official PDFs "
+            "into a structure that can be cited, article by article and jurisdiction "
+            "by jurisdiction."
         ),
         byline=(
             f"2017 and 2021 editions · MLI status as of "

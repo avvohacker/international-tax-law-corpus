@@ -511,8 +511,8 @@ sequence.
 **Why it exists.** See F1. The specific injury: a loop written `range(1, len(doc))`,
 skipping page 0, and a row whose name wrapped onto a second line.
 
-**Anti-pattern.** A count of extracted rows. A table read page by page, where
-one page is silently the wrong one.
+**Anti-pattern.** A count of extracted rows. A table read one page at a time,
+where one page is silently the wrong one.
 
 ---
 
