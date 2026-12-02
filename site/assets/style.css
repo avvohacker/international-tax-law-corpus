@@ -908,7 +908,7 @@ p { margin: 0 0 14px; }
 .shown { font-size: 12px; color: var(--muted); }
 .table-wrap { overflow-x: auto; border-top: 2px solid var(--ink); }
 .catalogue { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.catalogue caption { text-align: left; color: var(--muted); font-size: 12px; padding: 8px 0; }
+.catalogue caption { text-align: left; color: var(--muted); font-size: 13px; line-height: 1.5; padding: 10px 0 12px; }
 .catalogue thead th {
   text-align: left;
   font-family: var(--mono);
