@@ -438,50 +438,54 @@
 .search-form button:hover { background: var(--teal); }
 .home-search { max-width: 820px; margin-top: 26px; }
 .search-hint {
-  margin: 0 0 8px;
-  font-size: 13px;
-  line-height: 1.5;
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--muted);
 }
 .search-hint a { color: var(--teal); }
 #search-status {
-  margin: 22px 0 0;
-  padding-top: 14px;
+  margin: 26px 0 0;
+  padding-top: 16px;
   border-top: 2px solid var(--ink);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 11.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
 }
 .search-results { list-style: none; margin: 0; padding: 0; }
-.search-result { padding: 22px 0 24px; border-bottom: 1px solid var(--line); }
+.search-result { padding: 26px 0 28px; border-bottom: 1px solid var(--line); }
 .search-result .eyebrow { margin: 0 0 4px; }
 .search-result h2 {
-  margin: 0 0 8px;
-  font-size: clamp(22px, 2.6vw, 30px);
+  margin: 0 0 10px;
+  font-size: clamp(24px, 2.6vw, 32px);
   line-height: 1.1;
 }
 .search-result h2 a { color: var(--ink); text-decoration: none; }
 .search-result h2 a:hover { color: var(--teal); }
 .search-snippet {
-  max-width: 900px;
+  max-width: 76ch;
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.65;
   color: #3d382e;
 }
-.search-snippet mark { background: #f0dfae; color: inherit; padding: 0 2px; }
+.search-snippet mark { background: #f0dfae; color: inherit; padding: 0 3px; }
 .search-suggestions {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px 14px;
-  margin: 34px 0 0;
-  padding-top: 18px;
+  margin: 38px 0 0;
+  padding-top: 20px;
   border-top: 1px solid var(--line);
-  font-size: 13px;
+  font-size: 14px;
 }
+
+/* The search page's own form, not the home's, takes the reader's room. */
+#search-form { margin-top: 30px; }
+#search-form input[type="search"] { padding: 16px 18px; }
 .search-suggestions .eyebrow { margin: 0 4px 0 0; }
 .search-suggestions a { color: var(--teal); }
 
@@ -519,8 +523,17 @@
     border-left: 0;
     border-top: 1px solid var(--line);
   }
-  .search-form input[type="search"] { border-top: 0; }
+  .search-form input[type="search"] {
+    border-top: 0;
+    flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
+  }
   .search-form select, .search-form button { padding: 12px 16px; }
+  .search-result { padding: 22px 0 24px; }
+  .search-result h2 { font-size: 26px; }
+  .search-snippet { font-size: 14.5px; }
+  #search-status { margin-top: 22px; }
 }
 @media print {
   .site-toc, .article-toc, .search-row, .search-form, .search-suggestions { display: none; }
