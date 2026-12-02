@@ -1919,15 +1919,16 @@ def build_home(
     <div class="intro-grid">
       <div>
         <p class="eyebrow">What this is</p>
-        <h2>A citable corpus, page by page.</h2>
+        <h2>A human view of a citable corpus, page by page.</h2>
         <p class="lede">The UN Model Double Taxation Convention of 2017 and 2021,
         and the OECD material on the Multilateral Instrument, read from the official
         PDFs into a structure that can be cited: every Article, paragraph and point
         carries the page it came from, and every count is produced by a command, not
         typed into a page.</p>
-        <p>The corpus is closed in scope and byte-reproducible. It is not a
-        commentary on the law and it is not legal advice: where the source is silent
-        or unreadable, the page says so and names the reason.</p>
+        <p>The corpus is closed in scope and byte-reproducible; this page is a view
+        of it, rebuilt from the committed artefacts. It is not a commentary on the
+        law and it is not legal advice: where the source is silent or unreadable, the
+        page says so and names the reason.</p>
         <p><a href="{REPO}">Read the repository</a> ·
         <a href="{REPO}/blob/main/SPEC.md">The fidelity specification</a> ·
         <a href="{REPO}/blob/main/docs/guide-maps-and-tables.md">A guide for a reader
@@ -2071,15 +2072,16 @@ def build_home(
     return page(
         title="International tax law, page by page.",
         description=(
-            "A citable corpus of the UN Model Double Taxation Convention 2017 and "
-            "2021 and the OECD Multilateral Instrument, with every unit anchored to "
-            "its source page and every gap declared."
+            "A human view of a citable corpus: the UN Model Double Taxation "
+            "Convention 2017 and 2021 and the OECD Multilateral Instrument, generated "
+            "from the committed artefacts, with every unit anchored to its source "
+            "page and every gap declared."
         ),
         root="",
         body=body,
         active="overview",
         inner=False,
-        kicker="A citable corpus · UN Model & OECD MLI",
+        kicker="A human view of a citable corpus · UN Model & OECD MLI",
         standfirst=(
             "The UN Model Double Taxation Convention of 2017 and 2021, and the OECD "
             "material on the Multilateral Instrument — read from the sources, "
@@ -2087,8 +2089,8 @@ def build_home(
         ),
         byline=(
             f"2017 and 2021 editions · MLI status as of "
-            f"{signatories['status_as_of']['printed']} · built from the committed "
-            "artefacts"
+            f"{signatories['status_as_of']['printed']} · a view built from the "
+            "committed artefacts"
         ),
     )
 

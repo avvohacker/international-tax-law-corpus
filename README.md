@@ -14,9 +14,15 @@ atlas and the server. The bilateral treaty library is an external input: read at
 the commit `mcp/provenance/library.yaml` names, never edited from here. There is
 no second repository to keep in step.
 
-**Read it:** <https://avvohacker.github.io/international-tax-law-corpus/>
+**For machines:** [`corpora/`](corpora/) — the AKN, JSON and reading ledgers,
+hashed and byte-reproducible — and [`mcp/`](mcp/), the MCP server that answers
+from them; the contract they are held to is [`SPEC.md`](SPEC.md).
 
-## The atlas
+**For humans:** the atlas at
+<https://avvohacker.github.io/international-tax-law-corpus/>, a view generated
+from the committed artefacts.
+
+## The atlas (a human view)
 
 The published page is generated from what this repository commits, by
 `tools/build_site.py`, and rebuilt by `.github/workflows/pages.yml` on every push
